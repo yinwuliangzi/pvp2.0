@@ -9746,6 +9746,7 @@
     if (typeof initMiniPanel === "function") initMiniPanel();
     if (typeof initOcr === "function") initOcr();
     if (typeof initRelay === "function") initRelay();
+    if (typeof initScriptPanel === "function") initScriptPanel();
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", bootPanels);
   else bootPanels();
@@ -10323,5 +10324,275 @@
     }
     setTimeout(ready, 100);
   })();
+
+
+  // ===== 出招脚本（接装配台）=====
+  // 把计算器里的局面喂给装配台的决策链，拿回「阶段 → 策略 → ActionScript」。
+  // 两边逻辑同源：装配台是从 engine.js/phases.js 镜像出来的，跑它的结果就是代码会做的事。
+  var SCRIPT_CTX_KEY = "luoke.script.ctx";
+
+  function scriptCtxFromState() {
+    var mine = sideStats("mine"), foe = sideStats("foe");
+    var saved = {};
+    try { saved = JSON.parse(localStorage.getItem(SCRIPT_CTX_KEY) || "{}"); } catch (e) {}
+    var turn = (saved.turn != null && saved.turn !== "") ? Number(saved.turn) : Math.max(1, state.history.length);
+    var myMax = (mine && mine.stats && mine.stats.hp) || 1;
+    var foeMax = (foe && foe.stats && foe.stats.hp) || 1;
+    return {
+      turn: Math.max(1, Number(turn) || 1),
+      myHpPct: Math.max(0, Math.min(100, Math.round((Number(state.mine.hp) || 0) / myMax * 100))),
+      foeHpPct: Math.max(0, Math.min(100, Math.round((Number(state.foe.hp) || 0) / foeMax * 100))),
+      myMana: Number(state.mine.mana) || 0,
+      foeMana: Number(state.foe.mana) || 0,
+      myEnergy: Number(state.mine.energy) || 0,
+      foeEnergy: Number(state.foe.energy) || 0,
+      foeForced: !!saved.foeForced
+    };
+  }
+
+  var CTX_LABELS = {
+    turn: "回合", myHpPct: "我方血%", foeHpPct: "敌方血%",
+    myMana: "我魔力", foeMana: "敌魔力", myEnergy: "我能量", foeEnergy: "敌能量", foeForced: "敌被迫聚能"
+  };
+
+  function renderScriptCtx(ctx) {
+    var box = $("scriptCtx");
+    if (!box) return;
+    var html = "";
+    Object.keys(CTX_LABELS).forEach(function (k) {
+      var v = ctx[k];
+      if (typeof v === "boolean") {
+        html += "<label class='script-cell'><span>" + CTX_LABELS[k] + "</span>" +
+          "<input type='checkbox' data-ctx='" + k + "'" + (v ? " checked" : "") + "></label>";
+      } else {
+        html += "<label class='script-cell'><span>" + CTX_LABELS[k] + "</span>" +
+          "<input type='number' data-ctx='" + k + "' value='" + v + "'></label>";
+      }
+    });
+    box.innerHTML = html;
+    box.querySelectorAll("[data-ctx]").forEach(function (el) {
+      el.addEventListener("change", function () {
+        var next = scriptCtxFromState();
+        box.querySelectorAll("[data-ctx]").forEach(function (x) {
+          next[x.getAttribute("data-ctx")] = x.type === "checkbox" ? !!x.checked : Number(x.value);
+        });
+        try { localStorage.setItem(SCRIPT_CTX_KEY, JSON.stringify(next)); } catch (e) {}
+        runScript(next);
+      });
+    });
+  }
+
+
+  // 技能槽徽章：显示槽位数字 1-4。
+  // 不能用动作图标 —— 第 3 格完全可能是攻击技，画盾牌会误导。
+  var SCRIPT_SLOT_COLOR = { 1: "#e0644a", 2: "#e0b04a", 3: "#4a9d6a", 4: "#5a8fd0" };
+  // 真实技能卡面：技能名 → icons/skills/<id>.png
+  // 覆盖率约 32%（265/817），没图的回退到槽位徽章
+  function skillCardImg(name) {
+    if (!name || !window.LK_SKILL_ICONS) return null;
+    var id = window.LK_SKILL_ICONS[name];
+    if (!id) return null;
+    // 优先用内联 base64（不依赖外部图片），回退外部 PNG
+    var cards = window.LK_SKILL_CARDS || {};
+    if (cards[id]) return cards[id];
+    return "icons/skills/" + id + ".png";
+  }
+
+  function scriptSlotIcon(slot) {
+    if (!slot) return "";
+    var c = SCRIPT_SLOT_COLOR[slot] || "#888";
+    return "<span class='slot-badge' style='color:" + c + ";border-color:" + c + "'>" + slot + "</span>";
+  }
+
+  function runScript(ctx) {
+    var LK = window.LKScript;
+    var phaseBox = $("scriptPhase"), actBox = $("scriptActs"), traceBox = $("scriptTrace"), msg = $("scriptMsg");
+    if (!LK || !LK.runSpec) {
+      if (msg) msg.textContent = "装配台引擎没加载：检查 script-bundle.js 是否在 calc.js 之前引入";
+      if (actBox) actBox.innerHTML = "<div class='script-empty'>缺少 script-bundle.js</div>";
+      return;
+    }
+    var role = roleOf(sidePet("mine"));
+    // 把当前 4 个技能转成结构化数据，让装配台能按意图选对槽位
+    var moves = (state.mine.moves || []).map(function (nm, i) {
+      if (!nm) return null;
+      var sk = skillByName(nm);
+      if (!sk) return { n: nm };
+      // 算这一招打对手多少 —— 装配台据此判断"能不能一击带走"
+      var dmg = 0;
+      var saveStar = state.__lastStarfall;
+      try {
+        dmg = hitDamage("mine", sk, sideStats("mine"), sideStats("foe"), i, false);
+      } catch (e) { dmg = 0; }
+      state.__lastStarfall = saveStar;
+      var foeNow = Number(state.foe.hp) || 0;
+      return {
+        n: sk.n, p: sk.p, c: sk.c, r: sk.r, t: sk.t, e: sk.e,
+        dmg: dmg,
+        canKill: dmg > 0 && foeNow > 0 && dmg >= foeNow,
+      };
+    }).filter(Boolean);
+    var res;
+    try {
+      res = LK.runSpec(LK.defaultGraph(), { scene: "battle", elements: {} }, { overrides: ctx, role: role, moves: moves });
+    } catch (e) {
+      if (msg) msg.textContent = "跑脚本失败：" + e.message;
+      return;
+    }
+
+    // 阶段
+    if (phaseBox) {
+      var ph = res.phase;
+      var st = res.strategy;
+      phaseBox.innerHTML = ph
+        ? "<span class='chip' style='background:" + (ph.color || "#3f6fa8") + "'>" + ph.label + "</span>" +
+          "<span style='color:#8a8378;font-size:13px'>第 " + ctx.turn + " 回合</span>" +
+          (st ? "<span class='strat'>" + (st.tag ? st.tag + " " : "") + st.name + "</span>" : "")
+        : "<span class='script-empty'>没有命中任何阶段</span>";
+    }
+
+    // 动作
+    if (actBox) {
+      var acts = (res.script && res.script.actions) || [];
+      actBox.innerHTML = acts.length
+        ? acts.map(function (a) {
+            var arg = "";
+            var icon = "";
+            var slotMatch = /^skill_(\d)$/.exec((a.target && a.target.template) || "");
+            if (slotMatch) {
+              var card = skillCardImg(a.skillName);
+              if (card) {
+                icon = "<img class='skill-card' src='" + card + "' alt='' loading='lazy'>";
+              } else {
+                icon = scriptSlotIcon(Number(slotMatch[1]));
+              }
+              arg = a.skillName ? a.skillName + "（槽 " + slotMatch[1] + "）" : "技能槽 " + slotMatch[1];
+            } else if (a.ms != null) arg = a.ms + "ms";
+            else if (a.message) arg = a.message;
+            return "<div class='script-act'><span class='op'>" + a.op + "</span>" + icon +
+              "<span class='arg'>" + (arg || "") + "</span></div>";
+          }).join("")
+        : "<div class='script-empty'>没有动作</div>";
+      phaseBox.setAttribute("data-actions", JSON.stringify(acts));
+    }
+
+    // 轨迹
+    if (traceBox) {
+      var tr = (res.trace || []).map(function (t) {
+        var cls = t.warn ? "warn" : (t.step === "output" ? "hit" : "");
+        return "<div class='" + cls + "'>" + (t.warn ? "⚠ " : "· ") + String(t.msg || "") + "</div>";
+      }).join("");
+      var df = (res.defaultFields || []);
+      if (df.length) {
+        tr += "<div class='warn'>用了默认值：" + df.join("、") + "</div>";
+      }
+      traceBox.innerHTML = tr || "<div>无轨迹</div>";
+    }
+
+    if (msg) {
+      msg.textContent = "职能：" + role + "（" + (ROLE[role] && ROLE[role].label || role) + "）" +
+        " · 装配图节点 " + LK.defaultGraph().nodes.length + " 个 · 结果 " + (res.ok ? "一致" : "有警告");
+    }
+  }
+
+  function renderScript() {
+    var ctx = scriptCtxFromState();
+    renderScriptCtx(ctx);
+    runScript(ctx);
+  }
+
+  function initScriptPanel() {
+    var modal = $("scriptModal");
+    if (!modal || modal.getAttribute("data-ready") === "1") return;
+    modal.setAttribute("data-ready", "1");
+    if ($("scriptBtn")) $("scriptBtn").addEventListener("click", function () { modal.hidden = false; renderScript(); });
+    if ($("scriptClose")) $("scriptClose").addEventListener("click", function () { modal.hidden = true; });
+    if ($("scriptRun")) $("scriptRun").addEventListener("click", renderScript);
+    if ($("scriptSave")) $("scriptSave").addEventListener("click", function () {
+      var phaseBox = $("scriptPhase");
+      var raw = phaseBox ? phaseBox.getAttribute("data-actions") : "";
+      var acts;
+      try { acts = JSON.parse(raw || "[]"); } catch (e) { acts = []; }
+      if (!acts.length) return;
+      var payload = {
+        _说明: "从计算器导出的出招脚本。用法：node scripts/run-script.js 这个文件.json",
+        _生成时间: new Date().toISOString(),
+        actions: acts
+      };
+      var txt = JSON.stringify(payload, null, 2);
+      try {
+        var blob = new Blob([txt], { type: "application/json" });
+        var a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = "luoke-script-" + Date.now() + ".json";
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+        var m = $("scriptMsg");
+        if (m) m.textContent = "已下载。放到 luoke-pilot 目录，用 node scripts/run-script.js 文件名.json 执行";
+      } catch (e) {
+        var m2 = $("scriptMsg");
+        if (m2) m2.textContent = "下载失败：" + e.message;
+      }
+    });
+    if ($("scriptExec")) $("scriptExec").addEventListener("click", function () {
+      var msg = $("scriptMsg");
+      var phaseBox = $("scriptPhase");
+      var raw = phaseBox ? phaseBox.getAttribute("data-actions") : "";
+      var acts;
+      try { acts = JSON.parse(raw || "[]"); } catch (e) { acts = []; }
+      if (!acts.length) { if (msg) msg.textContent = "没有可执行的脚本，先点「重新计算」"; return; }
+
+      var API = "http://127.0.0.1:8849";
+      if (msg) msg.textContent = "检查执行服务…";
+
+      fetch(API + "/health")
+        .then(function (r) { return r.json(); })
+        .then(function (j) {
+          if (!j.ok) throw new Error("服务异常");
+          if (!j.device) throw new Error("没有连接的 Android 设备（先插 USB，确认 adb devices 能看到手机）");
+          if (msg) msg.textContent = "正在打到游戏（" + acts.length + " 个动作）…";
+          return fetch(API + "/run", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ actions: acts })
+          });
+        })
+        .then(function (r) { return r.json(); })
+        .then(function (j) {
+          if (!j.ok && j.error) throw new Error(j.error);
+          var okN = (j.results || []).filter(function (x) { return x.ok; }).length;
+          var total = (j.results || []).length;
+          if (msg) msg.textContent = "执行完成：" + okN + "/" + total + " 成功" + (j.dry ? "（dry 模式，没真点）" : "");
+          if (j.results) {
+            var bad = j.results.filter(function (x) { return !x.ok; });
+            if (bad.length) {
+              if (msg) msg.textContent += " · " + bad.map(function (x) { return "[" + x.i + "]" + x.op + " " + (x.error || ""); }).join("; ");
+            }
+          }
+        })
+        .catch(function (e) {
+          var m = e.message || String(e);
+          if (/Failed to fetch|NetworkError|Load failed/.test(m)) {
+            m = "连不上执行服务。先在电脑上运行：node scripts/exec-server.js";
+          }
+          if (msg) msg.textContent = "✗ " + m;
+        });
+    });
+    if ($("scriptCopy")) $("scriptCopy").addEventListener("click", function () {
+      var phaseBox = $("scriptPhase");
+      var raw = phaseBox ? phaseBox.getAttribute("data-actions") : "";
+      var txt;
+      try { txt = JSON.stringify(JSON.parse(raw || "[]"), null, 2); } catch (e) { txt = raw || ""; }
+      if (!txt) return;
+      try {
+        if (navigator.clipboard) navigator.clipboard.writeText(txt);
+        else { var ta = document.createElement("textarea"); ta.value = txt; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove(); }
+        var msg = $("scriptMsg");
+        if (msg) msg.textContent = "已复制 " + JSON.parse(txt).length + " 个动作到剪贴板";
+      } catch (e) {}
+    });
+  }
+  window.__renderScript = renderScript;
 
 })();
