@@ -2131,6 +2131,46 @@ pre.code {
 }
 .bx-side-toggle:hover { background: rgba(74,158,255,.3); color: #a8d0ff; }
 
+
+/* 手册页顶部：我方 / 对手 切换 */
+.pb-sideswitch {
+  display: flex; align-items: center; gap: 6px;
+  padding: 8px 0 10px; margin-bottom: 6px;
+  border-bottom: 1px solid var(--line);
+}
+.pb-side {
+  font: 600 11px var(--sans, system-ui);
+  padding: 4px 16px; border-radius: 999px;
+  background: transparent; color: var(--fg3);
+  border: 1px solid var(--line2); cursor: pointer;
+  letter-spacing: .04em;
+}
+.pb-side:hover { color: var(--fg); border-color: var(--fg3); }
+.pb-side.on {
+  background: rgba(74,158,255,.16); color: #7fbaff;
+  border-color: rgba(74,158,255,.45);
+}
+.pb-side-hint { font-size: 9.5px; color: var(--fg3); margin-left: 4px; letter-spacing: .03em; }
+
+/* 手册页：对手视角 */
+.pb-foe { padding: 4px 0; }
+.pb-foe-hd { font: 700 13px var(--sans, system-ui); color: var(--fg); margin-bottom: 8px; }
+.pb-foe-moves { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.pb-foe-chip {
+  font: 11px var(--sans, system-ui); padding: 3px 10px;
+  background: rgba(240,106,90,.1); color: #e88a7d;
+  border: 1px solid rgba(240,106,90,.3); border-radius: 999px;
+}
+.pb-foe-empty { font-size: 11px; color: var(--fg3); margin-bottom: 12px; }
+.pb-foe-phases { display: flex; flex-direction: column; gap: 10px; }
+.pb-foe-ph { border-left: 2px solid var(--line2); padding-left: 10px; }
+.pb-foe-pht { font: 600 11.5px var(--mono); color: var(--fg2); margin-bottom: 5px; }
+.pb-foe-strs { display: flex; flex-wrap: wrap; gap: 5px; }
+.pb-foe-str {
+  font-size: 10.5px; padding: 2px 8px;
+  background: var(--bg2); color: var(--fg2);
+  border: 1px solid var(--line); border-radius: 4px;
+}
 </style>
 </head>
 <body>
@@ -6444,7 +6484,8 @@ const { buildTimeline, trialRun, previewOnFailChange } = __M.load('src/assembly/
 
 const S = {
   graph: defaultGraph('洛克 PVP · 默认装配'),
-  viewMode: 'manual',  // 'manual' 手册页 | 'work' 脚本+画布页
+  viewMode: 'manual',
+  sideView: 'me',  // 'manual' 手册页 | 'work' 脚本+画布页
   swimZoom: 1,
   cvDrawer: null,          // 画布：左侧抽屉 'lib' | 'view' | null
   cvPropsOff: false,       // 画布：用户主动关掉了属性卡
@@ -6948,6 +6989,24 @@ function renderPlaybook() {
   if (!host) return;
   host.innerHTML = '';
 
+  // ---- 顶部：我方 / 对手 切换 ----
+  const sideBar = el('div', 'pb-sideswitch');
+  const mkBtn = (key, label) => {
+    const b = el('button', 'pb-side' + (S.sideView === key ? ' on' : ''), label);
+    b.onclick = () => {
+      S.sideView = key;
+      renderPlaybook();
+    };
+    return b;
+  };
+  sideBar.append(mkBtn('me', '我方'));
+  sideBar.append(mkBtn('foe', '对手'));
+  sideBar.append(el('span', 'pb-side-hint',
+    S.sideView === 'foe'
+      ? '对手视角：同一份策略手册，按对手配招推演'
+      : '我方视角：按当前装配图执行'));
+  host.append(sideBar);
+
   let scx = null;
   try { scx = strategyContext(); } catch { /* 数据缺就退化成结构视图 */ }
   renderStateBar(scx || {});
@@ -6961,6 +7020,52 @@ function renderPlaybook() {
 
   const phases = sortedPhases();
   const c = ckState();
+
+  // ---- 对手视角：显示对手配招 + 他在各阶段可能出什么 ----
+  if (S.sideView === 'foe') {
+    const foePet = scx?.foePet;
+    const foeMoves = (typeof S.foeMoves === 'object' && S.foeMoves) ? S.foeMoves : [];
+    const box = el('div', 'pb-foe');
+    box.append(el('div', 'pb-foe-hd',
+      '对手：' + (foePet && (foePet.name || foePet.n) ? (foePet.name || foePet.n) : '未选')));
+    if (foeMoves.length) {
+      const row = el('div', 'pb-foe-moves');
+      foeMoves.forEach((m, i) => {
+        if (!m) return;
+        const chip = el('span', 'pb-foe-chip', (i + 1) + '. ' + m);
+        row.append(chip);
+      });
+      box.append(row);
+    } else {
+      box.append(el('div', 'pb-foe-empty', '从计算器点「装配台」跳过来时，会带上对手的 4 个技能。'));
+    }
+
+    // 各阶段对手可能做的事（同一份手册按阶段筛）
+    const list = el('div', 'pb-foe-phases');
+    for (const p of phases) {
+      const phaseNode = S.graph.nodes.find(n => n.id === p.id);
+      const strats = strategiesOfPhase(S.graph, phaseNode);
+      const sec = el('div', 'pb-foe-ph');
+      sec.append(el('div', 'pb-foe-pht',
+        (p.label || p.key) + '  ' + (p.from ?? '?') + '–' + (p.to ?? '?') + ' 回合  (' + strats.length + ' 条策略)'));
+      if (strats.length) {
+        const srow = el('div', 'pb-foe-strs');
+        for (const st of strats.slice(0, 4)) {
+          srow.append(el('span', 'pb-foe-str',
+            (st.tag || '') + ' ' + (st.name || '') +
+            (st.act ? '  → 技能' + (ACT_SLOT[st.act] || 1) : '')));
+        }
+        sec.append(srow);
+      }
+      list.append(sec);
+    }
+    box.append(list);
+    host.append(box);
+    renderSlotBar(S.lastSim);
+    renderTimeline(S.lastSim);
+    return;
+  }
+
   for (const p of phases) {
     const phaseNode = S.graph.nodes.find(n => n.id === p.id);
     const strats = strategiesOfPhase(S.graph, phaseNode);
@@ -9737,8 +9842,15 @@ const LOAD_KEY = 'luoke.workbench.loadout';
 // 从 URL 读当前回合（计算器跳过来时会带）
 (function () {
   try {
-    const q = new URLSearchParams(location.search).get('turn');
+    const sp = new URLSearchParams(location.search);
+    const q = sp.get('turn');
     if (q) BX.turn = Math.max(1, Number(q) || 1);
+    // 对手 4 技能存到 S 上，手册页要用
+    const foeQ = sp.get('foe');
+    if (foeQ) {
+      const arr = foeQ.split(',').map(decodeURIComponent).filter(Boolean);
+      if (arr.length) S.foeMoves = arr;
+    }
   } catch (e) {}
 })();
 
