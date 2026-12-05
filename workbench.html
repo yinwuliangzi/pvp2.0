@@ -2102,6 +2102,16 @@ pre.code {
   border: 1px solid var(--line2); border-radius: 3px; outline: none;
 }
 .bx-load-style:focus { border-color: var(--acc); }
+
+.bx-load-turn {
+  width: 52px; flex: none;
+  font: 11px var(--mono); padding: 2px 4px;
+  background: var(--bg2); color: var(--fg);
+  border: 1px solid var(--line2); border-radius: 3px; outline: none;
+  text-align: center;
+}
+.bx-load-turn:focus { border-color: var(--acc); }
+.bx-load-turnhint { font-size: 8px; color: var(--fg3); flex: none; }
 </style>
 </head>
 <body>
@@ -9312,7 +9322,32 @@ function foeChain() {
   const nodes = bxNodes();
   if (typeof sortedPhases !== 'function' || typeof strategiesOfPhase !== 'function') return my;
 
-  const phases = sortedPhases();
+  // 当前回合 → 所在阶段（装配台手填或从计算器带过来）
+  const turn = Math.max(1, Number(BX.turn) || 1);
+
+  // 自己按 from/to 找阶段（不依赖 phaseByTurn，避免 graph 里字段缺失）
+  const phNodes = (S.graph.nodes || []).filter(n => n.kind === 'phase');
+  let cur = null;
+  // 先试严格区间
+  for (const p of phNodes) {
+    const f = Number(p.from), to = Number(p.to);
+    if (isFinite(f) && isFinite(to) && turn >= f && turn <= to) { cur = p; break; }
+  }
+  // 区间坏了就按数量平均分（兜底）
+  if (!cur && phNodes.length) {
+    const range = 50;
+    const span = Math.max(1, Math.floor(range / phNodes.length));
+    cur = phNodes[Math.min(phNodes.length - 1, Math.floor((turn - 1) / span))];
+  }
+  // 再兜底：用 phaseByTurn
+  if (!cur && typeof phaseByTurn === 'function') {
+    try { cur = phaseByTurn(S.graph, turn); } catch (e) {}
+  }
+  const phases = cur ? [cur] : [];
+
+  // 调试信息（标题里会显示）
+  BX.curPhase = cur;
+  BX.phaseInfo = phNodes.map(p => (p.label || p.key || '?') + ':' + p.from + '-' + p.to).join(' / ');
   if (!phases || !phases.length) return my;
 
   const style = BX.foeStyle || 'steady';
@@ -9638,7 +9673,12 @@ function bxBoard() {
   const fChain = foeChain();
   const fRisk = bxRisk(fChain);
   const foe = el('div', 'bx-player up');
-  foe.append(el('div', 'bx-wm', '对手 · ' + (FOE_STYLE[BX.foeStyle || 'steady'] || FOE_STYLE.steady).name + '打法'));
+  const phName = BX.curPhase
+    ? (BX.curPhase.label + ' ' + (BX.curPhase.from ?? '?') + '-' + (BX.curPhase.to ?? '?'))
+    : '无阶段';
+  foe.append(el('div', 'bx-wm',
+    '对手 · ' + (FOE_STYLE[BX.foeStyle || 'steady'] || FOE_STYLE.steady).name +
+    ' · 第 ' + (BX.turn || 1) + ' 回合 · ' + phName));
   foe.append(bxPlayer(true, fChain, fRisk));
   inner.append(foe);
 
@@ -9655,6 +9695,14 @@ function bxBoard() {
 // 装配图只知道"第 N 格"，不知道你配了什么技能。
 // 这里让玩家填 4 个技能名，卡牌就显示真实卡面。
 const LOAD_KEY = 'luoke.workbench.loadout';
+
+// 从 URL 读当前回合（计算器跳过来时会带）
+(function () {
+  try {
+    const q = new URLSearchParams(location.search).get('turn');
+    if (q) BX.turn = Math.max(1, Number(q) || 1);
+  } catch (e) {}
+})();
 
 function bSlotSkills(isFoe) {
   // 0. URL 带过来的最优先（从计算器点「装配台」跳过来时）
@@ -9770,6 +9818,23 @@ function bxLoadout() {
     row.append(clr);
     body.append(row);
   }
+
+  // 当前回合（决定对手在哪个阶段）
+  const turnRow = el('div', 'bx-load-row bx-load-stylerow');
+  turnRow.append(el('span', 'bx-load-n', '回'));
+  const turnInp = el('input', 'bx-load-turn');
+  turnInp.type = 'number';
+  turnInp.min = '1';
+  turnInp.max = '99';
+  turnInp.value = String(BX.turn || 1);
+  turnInp.title = '当前是第几回合 —— 对手链只显示这个阶段的策略';
+  turnInp.onchange = () => {
+    BX.turn = Math.max(1, Number(turnInp.value) || 1);
+    renderBoardPage();
+  };
+  turnRow.append(turnInp);
+  turnRow.append(el('span', 'bx-load-turnhint', '回合'));
+  body.append(turnRow);
 
   // 对手风格
   const styleRow = el('div', 'bx-load-row bx-load-stylerow');

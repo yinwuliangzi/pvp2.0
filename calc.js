@@ -10339,7 +10339,8 @@
       var enc = function (arr) {
         return arr.map(function (x) { return encodeURIComponent(x || ""); }).join(",");
       };
-      return "workbench.html?moves=" + enc(mv) + "&foe=" + enc(fv);
+      var tn = Math.max(1, Number(state.turn) || 1);
+      return "workbench.html?moves=" + enc(mv) + "&foe=" + enc(fv) + "&turn=" + tn;
     }
     btn.addEventListener("click", function (e) {
       var url = wbUrl();
