@@ -10346,19 +10346,20 @@
     // 把「对手威胁」打包给装配台（localStorage 传，URL 太长了）
     function buildFoePack() {
       try {
+        // hitDamage 要的是 sideStats() 的返回值（内部读 .pet / .td），不是 sidePet()
+        var foeS = sideStats("foe"), myS = sideStats("mine");
         var foeP = sidePet("foe"), myP = sidePet("mine");
         var foeHp = Number(state.foe.hp) || 0, myHp = Number(state.mine.hp) || 0;
-        var foeStats = sideStats("foe"), myStats = sideStats("mine");
         var pack = {
           turn: Math.max(1, Number(state.turn) || 1),
           me: {
             name: (myP && (myP.n || myP.name)) || "我方",
-            hp: myHp, maxHp: Number((myP && myP.h) || myP && myP.hp) || myHp,
+            hp: myHp, maxHp: myHp,
             energy: Number(state.mine.energy) || 0,
           },
           foe: {
             name: (foeP && (foeP.n || foeP.name)) || "对手",
-            hp: foeHp, maxHp: Number((foeP && foeP.h) || foeP && foeP.hp) || foeHp,
+            hp: foeHp, maxHp: foeHp,
             energy: Number(state.foe.energy) || 0,
           },
           speed: {
@@ -10372,7 +10373,7 @@
           if (!n) return;
           var k = skillByName(n);
           if (!k) { pack.skills.push({ name: n, missing: true }); return; }
-          var dmg = k.p ? Math.round(hitDamage("foe", k, foeP, myStats)) : 0;
+          var dmg = k.p ? Math.round(hitDamage("foe", k, foeS, myS, -1, false)) : 0;
           var cost = costOf("foe", k);
           pack.skills.push({
             name: n,
@@ -10393,8 +10394,9 @@
           });
         } catch (e) {}
         return pack;
-      } catch (e) { return null; }
+      } catch (e) { try { console.warn('[wbPack]', e); } catch (er) {} return null; }
     }
+    window.__buildFoePack = buildFoePack;   // 调试用
     btn.addEventListener("click", function (e) {
       var pk = buildFoePack();
       if (pk) { try { localStorage.setItem("luoke.wb.foe", JSON.stringify(pk)); } catch (er) {} }
