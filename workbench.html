@@ -9296,52 +9296,50 @@ function bxChain() {
   } catch (e) { return []; }
 }
 
-/* ---- 对手链 ----
- * 装配图只有一张，但对手的打法不会和你一样。
- * 这里按「对手风格」把我方的 10 步重排，得到一条结构不同的链。
- * 注意：这是**结构上的模拟**，不是真实对手的出招预测。 */
+/* ---- 对手链：从策略手册生成 ----
+ * 装配图里每条策略节点都有 act（attack / charge / counter / switch）和 role。
+ * 对手链 = 按不同取舍从这些策略里挑，映射成技能槽。
+ * 这样对手模拟跟手册是同一套数据，不是凭空编的模板。 */
 const FOE_STYLE = {
-  aggressive: { name: '激进', desc: '技能提前，少等' },
-  steady:     { name: '稳健', desc: '和我方差不多的节奏' },
-  turtle:     { name: '磨盘', desc: '先等、先探，技能靠后' },
-  combo:      { name: '连招', desc: '技能连打 + 断言' },
+  steady:     { name: '稳健', desc: '按手册顺序取前几条' },
+  aggressive: { name: '只打', desc: '只挑攻击类策略' },
+  turtle:     { name: '发育', desc: '只挑聚能 / 应对' },
+  combo:      { name: '全策略', desc: '手册里有的全打一遍' },
 };
 
 function foeChain() {
+  const strs = (S.graph.nodes || []).filter(n => n.kind === 'strategy');
   const my = bxChain();
-  if (!my.length) return my;
-  const style = BX.foeStyle || 'steady';
-  // node 是对象，判断要用它的 id
-  const idOf = (n) => (n && n.id) ? String(n.id) : '';
-  const isSkill = (n) => /skill/i.test(idOf(n));
-  const isWait  = (n) => /wait|idle|assert/i.test(idOf(n));
-  const isLog   = (n) => /log/i.test(idOf(n));
-  const isRec   = (n) => /recover/i.test(idOf(n));
+  if (!strs.length) return my;
 
+  const style = BX.foeStyle || 'steady';
+  let pick;
   if (style === 'aggressive') {
-    // 激进：几乎全打技能，回合短、节奏快
-    return [
-      ...my.filter(isSkill).reverse(),
-      ...my.filter(isLog),
-    ];
+    pick = strs.filter(s => s.act === 'attack');
+  } else if (style === 'turtle') {
+    pick = strs.filter(s => s.act === 'charge' || s.act === 'counter');
+  } else if (style === 'combo') {
+    pick = strs.slice();
+  } else {
+    pick = strs.slice(0, 5);
   }
-  if (style === 'turtle') {
-    // 磨盘：先探、先等，技能靠后且只留两招
-    return [
-      ...my.filter(isLog),
-      ...my.filter(isWait),
-      ...my.filter(isSkill).slice(0, 2),
-    ];
+  if (!pick.length) pick = strs.slice(0, 5);
+
+  // 策略的 act → 技能槽 → 对应的动作节点
+  const nodes = bxNodes();
+  const out = [];
+  const seen = new Set();
+  for (const st of pick) {
+    const slot = (typeof ACT_SLOT !== 'undefined' && ACT_SLOT[st.act]) || 1;
+    const n = nodes.find(x => /^act-skill-\d$/.test(String(x.id || '')) && bxSlotOf(x) === slot && !seen.has(x.id));
+    if (n) { out.push(n); seen.add(n.id); }
   }
-  if (style === 'combo') {
-    // 连招：技能 + 断言校验交替，最后一击
-    return [
-      ...my.filter(isSkill),
-      ...my.filter(n => /assert|tap/i.test(idOf(n))),
-      ...my.filter(isRec),
-    ];
-  }
-  return my;   // 稳健：同序
+
+  // 补一个 log 收尾（手册里每条链都该有记录）
+  const logN = nodes.find(x => /^act-battle-log$/.test(x.id));
+  if (logN) out.push(logN);
+
+  return out.length > 1 ? out : my;
 }
 
 function bxRisk(chain) {
