@@ -10340,7 +10340,16 @@
         return arr.map(function (x) { return encodeURIComponent(x || ""); }).join(",");
       };
       var tn = Math.max(1, Number(state.turn) || 1);
-      return "workbench.html?moves=" + enc(mv) + "&foe=" + enc(fv) + "&turn=" + tn;
+      var url = "workbench.html?moves=" + enc(mv) + "&foe=" + enc(fv) + "&turn=" + tn;
+      // 对手威胁数据也塞进 URL（base64）—— 不依赖 localStorage
+      try {
+        var pk = buildFoePack();
+        if (pk) {
+          var b64 = btoa(unescape(encodeURIComponent(JSON.stringify(pk))));
+          url += "&pack=" + encodeURIComponent(b64);
+        }
+      } catch (e) {}
+      return url;
     }
 
     // 把「对手威胁」打包给装配台（localStorage 传，URL 太长了）

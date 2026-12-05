@@ -9911,11 +9911,20 @@ const LOAD_KEY = 'luoke.workbench.loadout';
         setTimeout(function () { try { renderPlaybook(); } catch (e) {} }, 0);
       }
     }
-    // 计算器打包的「对手威胁」（localStorage，URL 放不下）
+    // 计算器打包的「对手威胁」：优先 URL 里的 base64，其次 localStorage
     try {
-      const raw = localStorage.getItem('luoke.wb.foe');
-      if (raw) S.foePack = JSON.parse(raw);
+      const packQ = sp.get('pack');
+      if (packQ) {
+        const json = decodeURIComponent(escape(atob(packQ)));
+        S.foePack = JSON.parse(json);
+      }
     } catch (e) {}
+    if (!S.foePack) {
+      try {
+        const raw = localStorage.getItem('luoke.wb.foe');
+        if (raw) S.foePack = JSON.parse(raw);
+      } catch (e) {}
+    }
   } catch (e) {}
 })();
 
