@@ -2072,6 +2072,19 @@ pre.code {
 }
 .bx-sop .bx-sop .bx-cardimg i { display: none; }
 
+
+/* 当前执行的大卡：容器约 460px 宽，卡面被拉成 5:1，cover 会裁掉 60% 且放大模糊。
+   只对这张用 contain + 深色底 —— 图完整、不裁切，两边留底比裁掉主体好。 */
+.bx-active .bx-cardimg {
+  background: #0a0e13;
+  display: flex; align-items: center; justify-content: center;
+}
+.bx-active .bx-cardimg img {
+  width: auto; height: 100%;
+  max-width: 100%;
+  object-fit: contain;
+  border-radius: 3px;
+}
 </style>
 </head>
 <body>
