@@ -10326,6 +10326,36 @@
   })();
 
 
+  // ===== 按需加载脚本模块 =====
+  // 这三个文件（装配引擎 60KB + 映射 5KB + 卡面 780KB）只在点「脚本」时才下载。
+  // GitHub Pages 国内 RTT 高，放首屏会让页面卡 10 秒以上。
+  var _scriptModsPromise = null;
+  function loadScriptModules() {
+    if (_scriptModsPromise) return _scriptModsPromise;
+    _scriptModsPromise = new Promise(function (resolve, reject) {
+      var files = ["script-bundle.js", "skill-icons.js", "skill-cards.js"];
+      var left = files.length;
+      var failed = null;
+      files.forEach(function (f) {
+        var s = document.createElement("script");
+        s.src = f;
+        s.async = true;
+        s.onload = function () {
+          left--;
+          if (left === 0) failed ? reject(new Error(failed)) : resolve();
+        };
+        s.onerror = function () {
+          left--;
+          failed = failed || f;
+          if (left === 0) reject(new Error("加载失败: " + failed));
+        };
+        document.head.appendChild(s);
+      });
+    });
+    return _scriptModsPromise;
+  }
+  window.__loadScriptModules = loadScriptModules;
+
   // ===== 出招脚本（接装配台）=====
   // 把计算器里的局面喂给装配台的决策链，拿回「阶段 → 策略 → ActionScript」。
   // 两边逻辑同源：装配台是从 engine.js/phases.js 镜像出来的，跑它的结果就是代码会做的事。
@@ -10505,7 +10535,18 @@
     var modal = $("scriptModal");
     if (!modal || modal.getAttribute("data-ready") === "1") return;
     modal.setAttribute("data-ready", "1");
-    if ($("scriptBtn")) $("scriptBtn").addEventListener("click", function () { modal.hidden = false; renderScript(); });
+    if ($("scriptBtn")) $("scriptBtn").addEventListener("click", function () {
+      modal.hidden = false;
+      var m = $("scriptMsg");
+      if (!window.LKScript) {
+        if (m) m.textContent = "加载脚本模块…（首次约 1-3 秒）";
+        loadScriptModules().then(function () { renderScript(); }).catch(function (e) {
+          if (m) m.textContent = "✗ 加载失败：" + e.message;
+        });
+      } else {
+        renderScript();
+      }
+    });
     if ($("scriptClose")) $("scriptClose").addEventListener("click", function () { modal.hidden = true; });
     if ($("scriptRun")) $("scriptRun").addEventListener("click", renderScript);
     if ($("scriptSave")) $("scriptSave").addEventListener("click", function () {
