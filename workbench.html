@@ -2143,39 +2143,40 @@ pre.code {
 }
 .pb-side-hint { font-size: 9.5px; color: var(--fg3); margin-left: 4px; letter-spacing: .03em; }
 
-/* 手册页：对手视角 */
-.pb-foe { padding: 4px 0; }
-.pb-foe-hd { font: 700 13px var(--sans, system-ui); color: var(--fg); margin-bottom: 8px; }
-.pb-foe-moves { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
-.pb-foe-chip {
-  font: 11px var(--sans, system-ui); padding: 3px 10px;
-  background: rgba(240,106,90,.1); color: #e88a7d;
-  border: 1px solid rgba(240,106,90,.3); border-radius: 999px;
-}
-.pb-foe-empty { font-size: 11px; color: var(--fg3); margin-bottom: 12px; }
-.pb-foe-phases { display: flex; flex-direction: column; gap: 10px; }
-.pb-foe-ph { border-left: 2px solid var(--line2); padding-left: 10px; }
-.pb-foe-pht { font: 600 11.5px var(--mono); color: var(--fg2); margin-bottom: 5px; }
-.pb-foe-strs { display: flex; flex-wrap: wrap; gap: 5px; }
-.pb-foe-str {
-  font-size: 10.5px; padding: 2px 8px;
-  background: var(--bg2); color: var(--fg2);
-  border: 1px solid var(--line); border-radius: 4px;
-}
 
-/* 对手打法按钮 */
-.bx-style-btn {
-  flex: none;
-  font: 600 10px var(--sans, system-ui);
-  padding: 3px 12px; border-radius: 999px;
-  background: transparent; color: var(--fg3);
-  border: 1px solid var(--line2); cursor: pointer;
-  letter-spacing: .04em;
+/* 手册页：对手威胁面板 */
+.pb-foe { padding: 4px 0 20px; }
+.pb-foe-hd { font: 700 14px var(--sans, system-ui); color: var(--fg); margin-bottom: 5px; }
+.pb-foe-sub { font: 11px var(--mono); color: var(--fg2); margin-bottom: 14px; }
+.pb-foe-empty { font-size: 12px; color: var(--fg3); padding: 20px 0; line-height: 1.7; }
+
+.pb-foe-skills { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
+.pb-foe-skill {
+  padding: 8px 12px; border-radius: 8px;
+  background: var(--bg2); border: 1px solid var(--line);
+  border-left: 3px solid var(--line2);
 }
-.bx-style-btn:hover { color: var(--fg); border-color: var(--fg3); }
-.bx-style-btn.on {
-  background: rgba(240,106,90,.16); color: #e88a7d;
-  border-color: rgba(240,106,90,.5);
+.pb-foe-skill.danger { border-left-color: #f06a5a; background: rgba(240,106,90,.06); }
+.pb-foe-sh { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+.pb-foe-sn { font: 700 12.5px var(--sans, system-ui); color: var(--fg); }
+.pb-foe-tag {
+  font-size: 9px; padding: 1px 6px; border-radius: 3px;
+  background: rgba(255,255,255,.06); color: var(--fg3);
+  border: 1px solid var(--line2);
+}
+.pb-foe-tag.danger { background: rgba(240,106,90,.18); color: #ff9b8c; border-color: rgba(240,106,90,.4); }
+.pb-foe-sd { font: 11px var(--mono); color: var(--fg2); line-height: 1.5; }
+
+.pb-foe-predict {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  padding: 10px 12px; border-radius: 8px;
+  background: rgba(74,158,255,.07); border: 1px solid rgba(74,158,255,.25);
+}
+.pb-foe-pt { font: 600 11.5px var(--sans, system-ui); color: #7fbaff; }
+.pb-foe-pc {
+  font: 11px var(--mono); color: var(--fg);
+  background: rgba(255,255,255,.05); padding: 2px 8px; border-radius: 4px;
+  border: 1px solid var(--line2);
 }
 </style>
 </head>
@@ -7027,45 +7028,65 @@ function renderPlaybook() {
   const phases = sortedPhases();
   const c = ckState();
 
-  // ---- 对手视角：显示对手配招 + 他在各阶段可能出什么 ----
+  // ---- 对手视角：显示对手的真实威胁（计算器算好的）----
   if (S.sideView === 'foe') {
-    const foePet = scx?.foePet;
-    const foeMoves = (typeof S.foeMoves === 'object' && S.foeMoves) ? S.foeMoves : [];
+    const pk = S.foePack || null;
     const box = el('div', 'pb-foe');
-    box.append(el('div', 'pb-foe-hd',
-      '对手：' + (foePet && (foePet.name || foePet.n) ? (foePet.name || foePet.n) : '未选')));
-    if (foeMoves.length) {
-      const row = el('div', 'pb-foe-moves');
-      foeMoves.forEach((m, i) => {
-        if (!m) return;
-        const chip = el('span', 'pb-foe-chip', (i + 1) + '. ' + m);
-        row.append(chip);
-      });
-      box.append(row);
-    } else {
-      box.append(el('div', 'pb-foe-empty', '从计算器点「装配台」跳过来时，会带上对手的 4 个技能。'));
+
+    if (!pk) {
+      box.append(el('div', 'pb-foe-hd', '对手：未载入'));
+      box.append(el('div', 'pb-foe-empty',
+        '从计算器点「装配台」跳过来时，会带上对手的技能、伤害和推测。'));
+      host.append(box);
+      renderSlotBar(S.lastSim);
+      renderTimeline(S.lastSim);
+      return;
     }
 
-    // 各阶段对手可能做的事（同一份手册按阶段筛）
-    const list = el('div', 'pb-foe-phases');
-    for (const p of phases) {
-      const phaseNode = S.graph.nodes.find(n => n.id === p.id);
-      const strats = strategiesOfPhase(S.graph, phaseNode);
-      const sec = el('div', 'pb-foe-ph');
-      sec.append(el('div', 'pb-foe-pht',
-        (p.label || p.key) + '  ' + (p.from ?? '?') + '–' + (p.to ?? '?') + ' 回合  (' + strats.length + ' 条策略)'));
-      if (strats.length) {
-        const srow = el('div', 'pb-foe-strs');
-        for (const st of strats.slice(0, 4)) {
-          srow.append(el('span', 'pb-foe-str',
-            (st.tag || '') + ' ' + (st.name || '') +
-            (st.act ? '  → 技能' + (ACT_SLOT[st.act] || 1) : '')));
-        }
-        sec.append(srow);
+    // 标题：双方精灵 + 速度
+    box.append(el('div', 'pb-foe-hd', '对手：' + (pk.foe.name || '?') +
+      '   ' + pk.foe.hp + '/' + (pk.foe.maxHp || pk.foe.hp) + ' 血 · ' + pk.foe.energy + ' 能量'));
+    const spd = pk.speed || {};
+    const first = (Number(spd.me) >= Number(spd.foe)) ? '我方先手' : '对手先手';
+    box.append(el('div', 'pb-foe-sub',
+      '速度 ' + spd.me + ' vs ' + spd.foe + '   →   ' + first));
+
+    // 对手 4 个技能 + 威胁
+    const list = el('div', 'pb-foe-skills');
+    (pk.skills || []).forEach((sk, i) => {
+      const row = el('div', 'pb-foe-skill' + (sk.canKill ? ' danger' : ''));
+      const hd = el('div', 'pb-foe-sh');
+      hd.append(el('span', 'pb-foe-sn', (i + 1) + '. ' + sk.name));
+      if (sk.status) hd.append(el('span', 'pb-foe-tag', '状态技'));
+      else if (sk.canKill) hd.append(el('span', 'pb-foe-tag danger', '能秒我'));
+      row.append(hd);
+
+      if (sk.missing) {
+        row.append(el('div', 'pb-foe-sd', '技能库里没有这条数据'));
+      } else if (sk.status) {
+        row.append(el('div', 'pb-foe-sd',
+          '无直接伤害 · 耗能 ' + sk.cost + (sk.effect ? ' · ' + sk.effect : '')));
+      } else {
+        row.append(el('div', 'pb-foe-sd',
+          '打我方 ' + sk.dmg + ' 血（满血 ' + sk.pct + '%）' +
+          ' · 耗能 ' + sk.cost +
+          (sk.left !== null ? ' · 打完剩 ' + sk.left + ' 血' : '') +
+          (sk.energyAfter <= 0 ? ' · ⚠ 他能量见底' : '')));
       }
-      list.append(sec);
-    }
+      list.append(row);
+    });
     box.append(list);
+
+    // 对手推测
+    if (pk.predict && pk.predict.length) {
+      const pr = el('div', 'pb-foe-predict');
+      pr.append(el('span', 'pb-foe-pt', '对手最可能：'));
+      pk.predict.forEach((x) => {
+        pr.append(el('span', 'pb-foe-pc', '「' + x.name + '」' + x.pct + '%'));
+      });
+      box.append(pr);
+    }
+
     host.append(box);
     renderSlotBar(S.lastSim);
     renderTimeline(S.lastSim);
@@ -9841,6 +9862,20 @@ const LOAD_KEY = 'luoke.workbench.loadout';
       const arr = foeQ.split(',').map(decodeURIComponent).filter(Boolean);
       if (arr.length) S.foeMoves = arr;
     }
+    // 直接指定手册页显示哪一侧
+    const sideQ = sp.get('side');
+    if (sideQ === 'foe' || sideQ === 'me') {
+      S.sideView = sideQ;
+      // workbench.js 初始化时这个脚本还没执行，所以要主动重渲染一次
+      if (typeof renderPlaybook === 'function') {
+        setTimeout(function () { try { renderPlaybook(); } catch (e) {} }, 0);
+      }
+    }
+    // 计算器打包的「对手威胁」（localStorage，URL 放不下）
+    try {
+      const raw = localStorage.getItem('luoke.wb.foe');
+      if (raw) S.foePack = JSON.parse(raw);
+    } catch (e) {}
   } catch (e) {}
 })();
 

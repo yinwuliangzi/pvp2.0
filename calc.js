@@ -10342,7 +10342,62 @@
       var tn = Math.max(1, Number(state.turn) || 1);
       return "workbench.html?moves=" + enc(mv) + "&foe=" + enc(fv) + "&turn=" + tn;
     }
+
+    // 把「对手威胁」打包给装配台（localStorage 传，URL 太长了）
+    function buildFoePack() {
+      try {
+        var foeP = sidePet("foe"), myP = sidePet("mine");
+        var foeHp = Number(state.foe.hp) || 0, myHp = Number(state.mine.hp) || 0;
+        var foeStats = sideStats("foe"), myStats = sideStats("mine");
+        var pack = {
+          turn: Math.max(1, Number(state.turn) || 1),
+          me: {
+            name: (myP && (myP.n || myP.name)) || "我方",
+            hp: myHp, maxHp: Number((myP && myP.h) || myP && myP.hp) || myHp,
+            energy: Number(state.mine.energy) || 0,
+          },
+          foe: {
+            name: (foeP && (foeP.n || foeP.name)) || "对手",
+            hp: foeHp, maxHp: Number((foeP && foeP.h) || foeP && foeP.hp) || foeHp,
+            energy: Number(state.foe.energy) || 0,
+          },
+          speed: {
+            me: speedWithMarks("mine"),
+            foe: speedWithMarks("foe"),
+          },
+          skills: [],
+          predict: [],
+        };
+        (state.foe.moves || []).forEach(function (n) {
+          if (!n) return;
+          var k = skillByName(n);
+          if (!k) { pack.skills.push({ name: n, missing: true }); return; }
+          var dmg = k.p ? Math.round(hitDamage("foe", k, foeP, myStats)) : 0;
+          var cost = costOf("foe", k);
+          pack.skills.push({
+            name: n,
+            dmg: dmg,
+            pct: myHp ? Math.round(dmg / myHp * 100) : 0,
+            cost: cost,
+            canKill: dmg > 0 && dmg >= myHp,
+            left: dmg > 0 ? Math.max(0, myHp - dmg) : null,
+            energyAfter: Math.max(0, (Number(state.foe.energy) || 0) - cost),
+            status: !k.p,
+            effect: (k.t || k.effect || "").toString().slice(0, 60),
+          });
+        });
+        try {
+          var lean = foeOptions();
+          pack.predict = lean.slice(0, 3).map(function (x) {
+            return { name: x.o.name, pct: Math.round(x.p * 100), kind: x.o.kind };
+          });
+        } catch (e) {}
+        return pack;
+      } catch (e) { return null; }
+    }
     btn.addEventListener("click", function (e) {
+      var pk = buildFoePack();
+      if (pk) { try { localStorage.setItem("luoke.wb.foe", JSON.stringify(pk)); } catch (er) {} }
       var url = wbUrl();
       if (e.metaKey || e.ctrlKey) { window.open(url, "_blank"); return; }
       location.href = url;
