@@ -9578,6 +9578,15 @@ function bxBoard() {
 const LOAD_KEY = 'luoke.workbench.loadout';
 
 function bSlotSkills() {
+  // 0. URL 带过来的最优先（从计算器点「装配台」跳过来时）
+  try {
+    const q = new URLSearchParams(location.search).get('moves');
+    if (q) {
+      const a = q.split(',').map(decodeURIComponent);
+      while (a.length < 4) a.push('');
+      if (a.some(Boolean)) return a.slice(0, 4);
+    }
+  } catch (e) {}
   // 1. 装配台自己存的优先
   try {
     const raw = localStorage.getItem(LOAD_KEY);

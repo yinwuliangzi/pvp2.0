@@ -10326,6 +10326,16 @@
   })();
 
 
+  // ===== 跳装配台：带着当前 4 个技能 =====
+  // localStorage 要等用户改过东西才写，URL 传参最可靠
+  if ($("wbBtn")) {
+    $("wbBtn").addEventListener("click", function () {
+      var mv = (state.mine && state.mine.moves) || [];
+      var q = mv.map(function (x) { return encodeURIComponent(x || ""); }).join(",");
+      window.open("workbench.html?moves=" + q, "_blank");
+    });
+  }
+
   // ===== 按需加载脚本模块 =====
   // 这三个文件（装配引擎 60KB + 映射 5KB + 卡面 780KB）只在点「脚本」时才下载。
   // GitHub Pages 国内 RTT 高，放首屏会让页面卡 10 秒以上。
