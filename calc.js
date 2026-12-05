@@ -10327,14 +10327,26 @@
 
 
   // ===== 跳装配台：带着当前 4 个技能 =====
-  // localStorage 要等用户改过东西才写，URL 传参最可靠
-  if ($("wbBtn")) {
-    $("wbBtn").addEventListener("click", function () {
+  // localStorage 要等用户改过东西才写，URL 传参最可靠。
+  // 用 location.href 而不是 window.open —— 后者会被当弹窗拦掉。
+  (function () {
+    var btn = $("wbBtn");
+    if (!btn) return;
+    // 用 <a> 的语义：中键 / Ctrl+点 也能新标签打开
+    btn.addEventListener("click", function (e) {
+      var mv = (state.mine && state.mine.moves) || [];
+      var q = mv.map(function (x) { return encodeURIComponent(x || ""); }).join(",");
+      var url = "workbench.html?moves=" + q;
+      if (e.metaKey || e.ctrlKey) { window.open(url, "_blank"); return; }
+      location.href = url;
+    });
+    btn.addEventListener("auxclick", function (e) {
+      if (e.button !== 1) return;
       var mv = (state.mine && state.mine.moves) || [];
       var q = mv.map(function (x) { return encodeURIComponent(x || ""); }).join(",");
       window.open("workbench.html?moves=" + q, "_blank");
     });
-  }
+  })();
 
   // ===== 按需加载脚本模块 =====
   // 这三个文件（装配引擎 60KB + 映射 5KB + 卡面 780KB）只在点「脚本」时才下载。
