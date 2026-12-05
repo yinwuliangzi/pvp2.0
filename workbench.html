@@ -2112,6 +2112,18 @@ pre.code {
 }
 .bx-load-turn:focus { border-color: var(--acc); }
 .bx-load-turnhint { font-size: 8px; color: var(--fg3); flex: none; }
+
+/* 上半的「对手 / 我方」切换 */
+.bx-wm { display: flex; align-items: center; gap: 6px; }
+.bx-side-toggle {
+  font: 600 9px var(--sans, system-ui);
+  padding: 2px 8px; border-radius: 999px;
+  background: rgba(74,158,255,.14); color: var(--acc);
+  border: 1px solid rgba(74,158,255,.35);
+  cursor: pointer; letter-spacing: .04em;
+}
+.bx-side-toggle:hover { background: rgba(74,158,255,.24); }
+.bx-wm-txt { font-size: 9px; color: var(--fg3); letter-spacing: .04em; }
 </style>
 </head>
 <body>
@@ -9670,16 +9682,30 @@ function bxBoard() {
   const board = el('div', 'bx-board');
   const inner = el('div', 'bx-inner');
 
-  const fChain = foeChain();
-  const fRisk = bxRisk(fChain);
-  const foe = el('div', 'bx-player up');
+  // 上半：可以在「对手」和「我方」之间切换（同一份手册的两种视角）
+  const showFoe = BX.topSide !== 'me';
+  const topChain = showFoe ? foeChain() : chain;
+  const topRisk = showFoe ? bxRisk(topChain) : risk;
   const phName = BX.curPhase
     ? (BX.curPhase.label + ' ' + (BX.curPhase.from ?? '?') + '-' + (BX.curPhase.to ?? '?'))
     : '无阶段';
-  foe.append(el('div', 'bx-wm',
-    '对手 · ' + (FOE_STYLE[BX.foeStyle || 'steady'] || FOE_STYLE.steady).name +
-    ' · 第 ' + (BX.turn || 1) + ' 回合 · ' + phName));
-  foe.append(bxPlayer(true, fChain, fRisk));
+
+  const foe = el('div', 'bx-player up');
+  const wm = el('div', 'bx-wm');
+  const tg = el('button', 'bx-side-toggle', showFoe ? '对手' : '我方');
+  tg.title = '点一下切到另一半（同一份策略手册的两种视角）';
+  tg.onclick = function () {
+    BX.topSide = showFoe ? 'me' : 'foe';
+    renderBoardPage();
+  };
+  wm.append(tg);
+  wm.append(el('span', 'bx-wm-txt',
+    showFoe
+      ? ('· ' + (FOE_STYLE[BX.foeStyle || 'steady'] || FOE_STYLE.steady).name +
+         ' · 第 ' + (BX.turn || 1) + ' 回合 · ' + phName)
+      : '· 与我方相同（同一份手册）'));
+  foe.append(wm);
+  foe.append(bxPlayer(showFoe, topChain, topRisk));
   inner.append(foe);
 
   const me = el('div', 'bx-player');
