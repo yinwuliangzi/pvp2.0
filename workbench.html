@@ -2061,10 +2061,8 @@ pre.code {
   padding: 2px; box-sizing: border-box;
 }
 .bx-cardimg img {
-  max-width: 100%; max-height: 100%;
-  object-fit: contain; display: block;
-  border-radius: 4px;
-  box-shadow: 0 0 0 1px rgba(255,255,255,.04), 0 1px 4px rgba(0,0,0,.6);
+  width: 100%; height: 100%;
+  object-fit: cover; display: block;
 }
 .bx-cardimg i {
   position: absolute; left: 2px; bottom: 2px;
@@ -2072,32 +2070,8 @@ pre.code {
   background: rgba(0,0,0,.6); color: #fff;
   padding: 0 3px; border-radius: 2px;
 }
-.bx-sop .bx-sop .bx-cardimg {
-  display: inline-block !important;
-  width: 22px !important; height: 13px !important;
-  padding: 0 !important; margin: 0;
-  vertical-align: -2px; background: transparent;
-  box-shadow: none;
-}
-.bx-sop .bx-cardimg img {
-  width: 100% !important; height: 100% !important;
-  object-fit: cover; border-radius: 2px;
-  box-shadow: 0 0 0 1px rgba(255,255,255,.08);
-}
-.bx-sop .bx-cardimg i { display: none; }
+.bx-sop .bx-sop .bx-cardimg i { display: none; }
 
-/* 卡牌加高：让真实卡面（2:1）填满，不再有大片留白 */
-.bx-cell.bench .bx-bench { grid-auto-rows: 132px; align-items: stretch; }
-.bx-bslot { aspect-ratio: auto; min-height: 132px; }
-
-/* 右栏小卡面：独立类，不受 .bx-cardimg 规则影响 */
-.bx-sop-card {
-  width: 20px; height: 11px;
-  object-fit: cover;
-  border-radius: 2px;
-  vertical-align: -1px;
-  box-shadow: 0 0 0 1px rgba(255,255,255,.08);
-}
 </style>
 </head>
 <body>
@@ -9352,7 +9326,7 @@ function bxSlotOf(node) {
 }
 
 /** 卡面主区：技能槽图标 或 op 文字 */
-function bxOpHtml(node, compact) {
+function bxOpHtml(node) {
   const slot = bxSlotOf(node);
   if (slot) {
     // 有装载技能 → 用真实卡面；没有 → 回退槽位图标
@@ -9360,9 +9334,6 @@ function bxOpHtml(node, compact) {
     const names = (typeof bSlotSkills === 'function') ? bSlotSkills() : [];
     const nm = names[slot - 1] || '';
     if (card) {
-      if (compact) {
-        return '<img class="bx-sop-card" src="' + card + '" alt="" title="技能槽 ' + slot + (nm ? ' · ' + nm : '') + '">';
-      }
       return '<span class="bx-cardimg" title="技能槽 ' + slot + (nm ? ' · ' + nm : '') + '">'
         + '<img src="' + card + '" alt=""><i>' + slot + '</i></span>';
     }
@@ -9764,7 +9735,7 @@ function bxSide(chain, risk) {
     row.append(bar);
     row.append(el('span', 'bx-snm', n.id));
     const sop = el('span', 'bx-sop');
-    if (bxSlotOf(n)) { sop.innerHTML = bxOpHtml(n, true); sop.classList.add('ico'); }
+    if (bxSlotOf(n)) { sop.innerHTML = bxOpHtml(n); sop.classList.add('ico'); }
     else sop.textContent = bxOp(n);
     row.append(sop);
 
