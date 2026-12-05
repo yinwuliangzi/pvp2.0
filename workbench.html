@@ -2085,6 +2085,14 @@ pre.code {
   object-fit: contain;
   border-radius: 3px;
 }
+
+.bx-load-src {
+  font-size: 7.5px; color: var(--acc2, #7ee2b8);
+  background: rgba(126,226,184,.1);
+  border: 1px solid rgba(126,226,184,.25);
+  border-radius: 3px; padding: 0 4px; margin-left: 4px;
+  letter-spacing: .02em;
+}
 </style>
 </head>
 <body>
@@ -9570,11 +9578,22 @@ function bxBoard() {
 const LOAD_KEY = 'luoke.workbench.loadout';
 
 function bSlotSkills() {
+  // 1. 装配台自己存的优先
   try {
     const raw = localStorage.getItem(LOAD_KEY);
     if (raw) {
       const a = JSON.parse(raw);
       if (Array.isArray(a) && a.length === 4) return a;
+    }
+  } catch (e) {}
+  // 2. 没有就借计算器的配招（同域 localStorage 共享）
+  //    计算器存的是 luoke.calc.v2 → state.mine.moves（4 个技能名）
+  try {
+    const calc = JSON.parse(localStorage.getItem('luoke.calc.v2') || 'null');
+    if (calc && calc.mine && Array.isArray(calc.mine.moves)) {
+      const a = calc.mine.moves.slice(0, 4);
+      while (a.length < 4) a.push('');
+      if (a.some(Boolean)) return a;
     }
   } catch (e) {}
   return ['', '', '', ''];
@@ -9607,6 +9626,14 @@ function bxLoadout() {
   hd.append(el('span', '', '技能装载'));
   const n = bSlotSkills().filter(Boolean).length;
   hd.append(el('span', 'bx-n', n + '/4'));
+  // 数据来源提示
+  const fromCalc = !localStorage.getItem(LOAD_KEY) &&
+                   !!JSON.parse(localStorage.getItem('luoke.calc.v2') || 'null');
+  if (fromCalc) {
+    const hint = el('span', 'bx-load-src', '来自计算器');
+    hint.title = '读的是计算器里配的 4 个技能。改了这里会存到装配台自己的记录。';
+    hd.append(hint);
+  }
   box.append(hd);
 
   const body = el('div', 'bx-load-body');
