@@ -10333,18 +10333,22 @@
     var btn = $("wbBtn");
     if (!btn) return;
     // 用 <a> 的语义：中键 / Ctrl+点 也能新标签打开
-    btn.addEventListener("click", function (e) {
+    function wbUrl() {
       var mv = (state.mine && state.mine.moves) || [];
-      var q = mv.map(function (x) { return encodeURIComponent(x || ""); }).join(",");
-      var url = "workbench.html?moves=" + q;
+      var fv = (state.foe && state.foe.moves) || [];
+      var enc = function (arr) {
+        return arr.map(function (x) { return encodeURIComponent(x || ""); }).join(",");
+      };
+      return "workbench.html?moves=" + enc(mv) + "&foe=" + enc(fv);
+    }
+    btn.addEventListener("click", function (e) {
+      var url = wbUrl();
       if (e.metaKey || e.ctrlKey) { window.open(url, "_blank"); return; }
       location.href = url;
     });
     btn.addEventListener("auxclick", function (e) {
       if (e.button !== 1) return;
-      var mv = (state.mine && state.mine.moves) || [];
-      var q = mv.map(function (x) { return encodeURIComponent(x || ""); }).join(",");
-      window.open("workbench.html?moves=" + q, "_blank");
+      window.open(wbUrl(), "_blank");
     });
   })();
 

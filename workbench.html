@@ -9351,8 +9351,9 @@ function bxOpHtml(node) {
   const slot = bxSlotOf(node);
   if (slot) {
     // 有装载技能 → 用真实卡面；没有 → 回退槽位图标
-    const card = (typeof bSlotCard === 'function') ? bSlotCard(slot) : null;
-    const names = (typeof bSlotSkills === 'function') ? bSlotSkills() : [];
+    const foeMode = !!BX.renderingFoe;
+    const card = (typeof bSlotCard === 'function') ? bSlotCard(slot, foeMode) : null;
+    const names = (typeof bSlotSkills === 'function') ? bSlotSkills(foeMode) : [];
     const nm = names[slot - 1] || '';
     if (card) {
       return '<span class="bx-cardimg" title="技能槽 ' + slot + (nm ? ' · ' + nm : '') + '">'
@@ -9470,6 +9471,8 @@ function bxPartition() {
 }
 
 function bxPlayer(isFoe, chain, risk) {
+  // 渲染这一侧的卡面时，用对应的配招（我方 / 对手）
+  BX.renderingFoe = !!isFoe;
   const frag = document.createDocumentFragment();
   const running = BX.seq[BX.runIdx];
   const doneN = Object.keys(BX.STATUS).filter(k => BX.STATUS[k] === 'done').length;
@@ -9549,6 +9552,7 @@ function bxPlayer(isFoe, chain, risk) {
   // 弃牌区 = 本次跑失败掉的步
   frag.append(bxStack('失败卡', '✕', failN, 'discard'));
 
+  BX.renderingFoe = false;
   return frag;
 }
 
@@ -9559,7 +9563,7 @@ function bxBoard() {
   const inner = el('div', 'bx-inner');
 
   const foe = el('div', 'bx-player up');
-  foe.append(el('div', 'bx-wm', 'mirror · 对手视角镜像'));
+  foe.append(el('div', 'bx-wm', '对手 · 链路执行面'));
   foe.append(bxPlayer(true, chain, risk));
   inner.append(foe);
 
@@ -9577,10 +9581,12 @@ function bxBoard() {
 // 这里让玩家填 4 个技能名，卡牌就显示真实卡面。
 const LOAD_KEY = 'luoke.workbench.loadout';
 
-function bSlotSkills() {
+function bSlotSkills(isFoe) {
   // 0. URL 带过来的最优先（从计算器点「装配台」跳过来时）
+  //    moves = 我方 4 个技能，foe = 对手 4 个技能
   try {
-    const q = new URLSearchParams(location.search).get('moves');
+    const sp = new URLSearchParams(location.search);
+    const q = sp.get(isFoe ? 'foe' : 'moves');
     if (q) {
       const a = q.split(',').map(decodeURIComponent);
       while (a.length < 4) a.push('');
@@ -9615,8 +9621,8 @@ function bSaveSlot(i, name) {
 }
 
 /** 槽位 → 卡面图 URL（没有就 null） */
-function bSlotCard(slot) {
-  const names = bSlotSkills();
+function bSlotCard(slot, isFoe) {
+  const names = bSlotSkills(isFoe);
   const name = names[slot - 1];
   if (!name) return null;
   const map = window.LK_SKILL_ICONS || {};
