@@ -1339,7 +1339,7 @@ pre.code {
   position:relative; flex:0 0 auto; width:820px; height:560px;
   transform-origin:50% 50%; will-change:transform;
 }
-.bx-inner{width:100%;height:100%;display:grid;grid-template-rows:1fr auto 1fr}
+.bx-inner{width:100%;height:100%;display:grid;grid-template-rows:1fr 1fr}
 .bx-player{
   position:relative;min-width:0;min-height:0;display:grid;
   grid-template-columns:100px 160px 180px 160px 100px;
@@ -2120,15 +2120,6 @@ pre.code {
   padding: 2px 0;
 }
 .bx-mid-line { flex: 1; height: 1px; background: linear-gradient(90deg, transparent, var(--line2), transparent); }
-.bx-side-toggle {
-  flex: none;
-  font: 600 10px var(--sans, system-ui);
-  padding: 3px 14px; border-radius: 999px;
-  background: rgba(74,158,255,.16); color: #7fbaff;
-  border: 1px solid rgba(74,158,255,.4);
-  cursor: pointer; letter-spacing: .05em;
-  white-space: nowrap;
-}
 .bx-side-toggle:hover { background: rgba(74,158,255,.3); color: #a8d0ff; }
 
 
@@ -2170,6 +2161,21 @@ pre.code {
   font-size: 10.5px; padding: 2px 8px;
   background: var(--bg2); color: var(--fg2);
   border: 1px solid var(--line); border-radius: 4px;
+}
+
+/* 对手打法按钮 */
+.bx-style-btn {
+  flex: none;
+  font: 600 10px var(--sans, system-ui);
+  padding: 3px 12px; border-radius: 999px;
+  background: transparent; color: var(--fg3);
+  border: 1px solid var(--line2); cursor: pointer;
+  letter-spacing: .04em;
+}
+.bx-style-btn:hover { color: var(--fg); border-color: var(--fg3); }
+.bx-style-btn.on {
+  background: rgba(240,106,90,.16); color: #e88a7d;
+  border-color: rgba(240,106,90,.5);
 }
 </style>
 </head>
@@ -9794,36 +9800,20 @@ function bxBoard() {
   const board = el('div', 'bx-board');
   const inner = el('div', 'bx-inner');
 
-  // 上半：可以在「对手」和「我方」之间切换（同一份手册的两种视角）
-  const showFoe = BX.topSide !== 'me';
-  const topChain = showFoe ? foeChain() : chain;
-  const topRisk = showFoe ? bxRisk(topChain) : risk;
+  // 上半：对手的链（按当前回合的阶段 + 风格从策略手册取）
+  const topChain = foeChain();
+  const topRisk = bxRisk(topChain);
   const phName = BX.curPhase
     ? (BX.curPhase.label + ' ' + (BX.curPhase.from ?? '?') + '-' + (BX.curPhase.to ?? '?'))
     : '无阶段';
 
   const foe = el('div', 'bx-player up');
   foe.append(el('div', 'bx-wm',
-    (showFoe ? '对手' : '我方') + ' · ' +
-    (showFoe
-      ? ((FOE_STYLE[BX.foeStyle || 'steady'] || FOE_STYLE.steady).name +
-         ' · 第 ' + (BX.turn || 1) + ' 回合 · ' + phName)
-      : '与我方相同（同一份手册）')));
-  foe.append(bxPlayer(showFoe, topChain, topRisk));
+    '对手 · ' + (FOE_STYLE[BX.foeStyle || 'steady'] || FOE_STYLE.steady).name +
+    ' · 第 ' + (BX.turn || 1) + ' 回合 · ' + phName));
+  foe.append(bxPlayer(true, topChain, topRisk));
   inner.append(foe);
 
-  // 分界条：切换上下半的视角（放在两块中间，最显眼）
-  const bar = el('div', 'bx-mid');
-  const tg = el('button', 'bx-side-toggle', showFoe ? '上方 · 对手视角' : '上方 · 我方视角');
-  tg.title = '点一下切换上半显示哪一侧（同一份策略手册的两种视角）';
-  tg.onclick = function () {
-    BX.topSide = showFoe ? 'me' : 'foe';
-    renderBoardPage();
-  };
-  bar.append(el('span', 'bx-mid-line'));
-  bar.append(tg);
-  bar.append(el('span', 'bx-mid-line'));
-  inner.append(bar);
 
   const me = el('div', 'bx-player');
   me.append(el('div', 'bx-wm', '我方 · 链路执行面'));
