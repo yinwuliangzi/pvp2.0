@@ -2164,8 +2164,22 @@ pre.code {
   background: rgba(255,255,255,.06); color: var(--fg3);
   border: 1px solid var(--line2);
 }
+.pb-foe-tag.one { background: rgba(240,106,90,.3); color: #ffb0a3; border-color: rgba(240,106,90,.5); }
+.pb-foe-tag.hits { background: rgba(232,178,58,.2); color: #e8c878; border-color: rgba(232,178,58,.4); }
 .pb-foe-tag.danger { background: rgba(240,106,90,.18); color: #ff9b8c; border-color: rgba(240,106,90,.4); }
-.pb-foe-sd { font: 11px var(--mono); color: var(--fg2); line-height: 1.5; }
+
+.pb-foe-val { font: 600 13px var(--mono); color: var(--fg); margin: 4px 0 3px; }
+.pb-foe-bar {
+  height: 4px; border-radius: 2px; overflow: hidden;
+  background: rgba(255,255,255,.08); margin-bottom: 6px;
+}
+.pb-foe-bar i { display: block; height: 100%; border-radius: 2px; }
+.pb-foe-bar i.low { background: #e8b23a; }
+.pb-foe-bar i.mid { background: #d0842e; }
+.pb-foe-bar i.full { background: #f06a5a; }
+
+.pb-foe-sd { font: 11px var(--mono); color: var(--fg2); line-height: 1.55; }
+.pb-foe-lean { font: 11px var(--mono); color: var(--fg3); line-height: 1.5; margin-top: 3px; }
 
 .pb-foe-predict {
   display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
@@ -7051,27 +7065,53 @@ function renderPlaybook() {
     box.append(el('div', 'pb-foe-sub',
       '速度 ' + spd.me + ' vs ' + spd.foe + '   →   ' + first));
 
-    // 对手 4 个技能 + 威胁
+    // 对手 4 个技能 + 完整威胁（和计算器里一样的字段）
     const list = el('div', 'pb-foe-skills');
     (pk.skills || []).forEach((sk, i) => {
       const row = el('div', 'pb-foe-skill' + (sk.canKill ? ' danger' : ''));
       const hd = el('div', 'pb-foe-sh');
       hd.append(el('span', 'pb-foe-sn', (i + 1) + '. ' + sk.name));
-      if (sk.status) hd.append(el('span', 'pb-foe-tag', '状态技'));
-      else if (sk.canKill) hd.append(el('span', 'pb-foe-tag danger', '能秒我'));
+
+      // 「N 发」徽章
+      if (sk.status) {
+        hd.append(el('span', 'pb-foe-tag', '状态技'));
+      } else if (sk.hits === 1) {
+        hd.append(el('span', 'pb-foe-tag one', '一击'));
+      } else if (sk.hits >= 2) {
+        hd.append(el('span', 'pb-foe-tag hits', sk.hits + ' 发'));
+      }
+      if (sk.canKill) hd.append(el('span', 'pb-foe-tag danger', '能秒我'));
       row.append(hd);
 
       if (sk.missing) {
         row.append(el('div', 'pb-foe-sd', '技能库里没有这条数据'));
-      } else if (sk.status) {
-        row.append(el('div', 'pb-foe-sd',
-          '无直接伤害 · 耗能 ' + sk.cost + (sk.effect ? ' · ' + sk.effect : '')));
       } else {
-        row.append(el('div', 'pb-foe-sd',
-          '打我方 ' + sk.dmg + ' 血（满血 ' + sk.pct + '%）' +
-          ' · 耗能 ' + sk.cost +
-          (sk.left !== null ? ' · 打完剩 ' + sk.left + ' 血' : '') +
-          (sk.energyAfter <= 0 ? ' · ⚠ 他能量见底' : '')));
+        // 伤害 + 百分比
+        if (!sk.status && sk.dmg > 0) {
+          row.append(el('div', 'pb-foe-val',
+            sk.dmg + '（满血 ' + sk.pct + '%）'));
+          // 进度条
+          const bar = el('div', 'pb-foe-bar');
+          const fill = el('i');
+          fill.style.width = Math.min(100, sk.pct) + '%';
+          fill.className = sk.pct >= 100 ? 'full' : sk.pct >= 50 ? 'mid' : 'low';
+          bar.append(fill);
+          row.append(bar);
+        } else if (sk.status) {
+          row.append(el('div', 'pb-foe-sd', '无直接伤害 · 耗能 ' + sk.cost));
+        }
+        // 完整预览行
+        if (sk.preview) {
+          row.append(el('div', 'pb-foe-sd', sk.preview));
+        }
+        // 状态技效果
+        if (sk.status && sk.effect) {
+          row.append(el('div', 'pb-foe-sd', sk.effect));
+        }
+        // 推测
+        if (sk.lean) {
+          row.append(el('div', 'pb-foe-lean', '↩ ' + sk.lean));
+        }
       }
       list.append(row);
     });

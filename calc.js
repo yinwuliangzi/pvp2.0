@@ -10375,6 +10375,19 @@
           if (!k) { pack.skills.push({ name: n, missing: true }); return; }
           var dmg = k.p ? Math.round(hitDamage("foe", k, foeS, myS, -1, false)) : 0;
           var cost = costOf("foe", k);
+          var en = Number(state.foe.energy) || 0;
+          var after = en - cost;
+          var hits = dmg > 0 ? Math.max(1, Math.ceil(myHp / Math.max(1, dmg))) : 0;
+          // 完整预览行（和计算器里一模一样）
+          var preview = "";
+          try { preview = previewLine("foe", k, dmg, myS, myHp); } catch (e) {}
+          // 对手先手 / 后手
+          var mySp = speedWithMarks("mine"), foeSp = speedWithMarks("foe");
+          if (foeSp > mySp) preview += " · ◷ 他先手";
+          else if (foeSp < mySp) preview += " · ◷ 他后手";
+          // 每条技能的推测
+          var lean = "";
+          try { lean = opponentLean(myHp - dmg); } catch (e) {}
           pack.skills.push({
             name: n,
             dmg: dmg,
@@ -10382,9 +10395,13 @@
             cost: cost,
             canKill: dmg > 0 && dmg >= myHp,
             left: dmg > 0 ? Math.max(0, myHp - dmg) : null,
-            energyAfter: Math.max(0, (Number(state.foe.energy) || 0) - cost),
+            energyAfter: Math.max(0, after),
+            energyLow: after < 3,
+            hits: hits,
+            preview: preview,
+            lean: lean,
             status: !k.p,
-            effect: (k.t || k.effect || "").toString().slice(0, 60),
+            effect: (k.t || k.effect || k.d || "").toString().slice(0, 80),
           });
         });
         try {
