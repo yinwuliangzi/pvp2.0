@@ -9308,35 +9308,53 @@ const FOE_STYLE = {
 };
 
 function foeChain() {
-  const strs = (S.graph.nodes || []).filter(n => n.kind === 'strategy');
   const my = bxChain();
-  if (!strs.length) return my;
+  const nodes = bxNodes();
+  if (typeof sortedPhases !== 'function' || typeof strategiesOfPhase !== 'function') return my;
+
+  const phases = sortedPhases();
+  if (!phases || !phases.length) return my;
 
   const style = BX.foeStyle || 'steady';
-  let pick;
-  if (style === 'aggressive') {
-    pick = strs.filter(s => s.act === 'attack');
-  } else if (style === 'turtle') {
-    pick = strs.filter(s => s.act === 'charge' || s.act === 'counter');
-  } else if (style === 'combo') {
-    pick = strs.slice();
-  } else {
-    pick = strs.slice(0, 5);
-  }
-  if (!pick.length) pick = strs.slice(0, 5);
-
-  // 策略的 act → 技能槽 → 对应的动作节点
-  const nodes = bxNodes();
   const out = [];
-  const seen = new Set();
-  for (const st of pick) {
-    const slot = (typeof ACT_SLOT !== 'undefined' && ACT_SLOT[st.act]) || 1;
-    const n = nodes.find(x => /^act-skill-\d$/.test(String(x.id || '')) && bxSlotOf(x) === slot && !seen.has(x.id));
-    if (n) { out.push(n); seen.add(n.id); }
+  const usedNode = new Set();
+  const MAX = 8;
+
+  for (const ph of phases) {
+    if (out.length >= MAX) break;
+    let strats = [];
+    try { strats = strategiesOfPhase(S.graph, ph) || []; } catch (e) { continue; }
+    if (!strats.length) continue;
+
+    // 按风格筛这一阶段的策略
+    if (style === 'aggressive') {
+      const f = strats.filter(s => s.act === 'attack');
+      if (f.length) strats = f;
+    } else if (style === 'turtle') {
+      const f = strats.filter(s => s.act === 'charge' || s.act === 'counter');
+      if (f.length) strats = f;
+    }
+
+    // 每阶段取 2 条（全策略取 3 条），同 act 只取一条，避免全是 skill-1
+    const take = style === 'combo' ? 3 : 2;
+    const picked = [];
+    const actSeen = new Set();
+    for (const st of strats) {
+      if (picked.length >= take) break;
+      const a = String(st.act || '');
+      if (actSeen.has(a)) continue;
+      actSeen.add(a);
+      picked.push(st);
+    }
+    for (const st of picked) {
+      const slot = (typeof ACT_SLOT !== 'undefined' && ACT_SLOT[st.act]) || 1;
+      const n = nodes.find(x => /^act-skill-\d$/.test(String(x.id || '')) && bxSlotOf(x) === slot && !usedNode.has(x.id));
+      if (n) { out.push(n); usedNode.add(n.id); }
+    }
   }
 
-  // 补一个 log 收尾（手册里每条链都该有记录）
-  const logN = nodes.find(x => /^act-battle-log$/.test(x.id));
+  // log 收尾
+  const logN = nodes.find(x => /^act-battle-log$/.test(String(x.id || '')));
   if (logN) out.push(logN);
 
   return out.length > 1 ? out : my;
