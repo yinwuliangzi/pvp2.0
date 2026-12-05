@@ -2192,6 +2192,10 @@ pre.code {
   background: rgba(255,255,255,.05); padding: 2px 8px; border-radius: 4px;
   border: 1px solid var(--line2);
 }
+
+.pb-foe-delta { font: 11px var(--mono); margin-top: 4px; letter-spacing: .02em; }
+.pb-foe-delta.good { color: #7ee2b8; }
+.pb-foe-delta.bad { color: #f06a5a; }
 </style>
 </head>
 <body>
@@ -7111,6 +7115,12 @@ function renderPlaybook() {
         // 推测
         if (sk.lean) {
           row.append(el('div', 'pb-foe-lean', '↩ ' + sk.lean));
+        }
+        // 局面分（他出手之后，对他有利还是不利）
+        if (typeof sk.delta === 'number' && sk.delta !== 0) {
+          const dv = el('div', 'pb-foe-delta' + (sk.delta > 0 ? ' good' : ' bad'),
+            '📊 他的局面 ' + (sk.delta > 0 ? '+' : '') + sk.delta);
+          row.append(dv);
         }
       }
       list.append(row);

@@ -514,6 +514,17 @@
         }
       } else if (/敌方携带技能总能耗每有1点/.test(d)) {
         var sumCost = 0;
+        // 我方最强一击（用于算对手出手后的局面对他如何）
+        var myBest = 0;
+        try {
+          (state.mine.moves || []).forEach(function (nm) {
+            var kk = nm ? skillByName(nm) : null;
+            if (!kk || !kk.p) return;
+            var d2 = hitDamage("mine", kk, myS, foeS, -1, false);
+            if (d2 > myBest) myBest = d2;
+          });
+        } catch (e) {}
+
         (state.foe.moves || []).forEach(function (n) {
           var kk = n ? skillByName(n) : null;
           if (kk) sumCost += Number(kk.c) || 0;
@@ -10409,6 +10420,12 @@
             hits: hits,
             preview: preview,
             lean: lean,
+            // 他出这招之后，「对面」的局面分（正 = 对他有利）
+            delta: (function () {
+              try {
+                return stateDelta(dmg >= myHp, foeHp, myBest, Math.max(0, after));
+              } catch (e) { return 0; }
+            })(),
             status: !k.p,
             effect: (k.t || k.effect || k.d || "").toString().slice(0, 80),
           });
