@@ -2288,6 +2288,50 @@ pre.code {
   border-top: 1px dashed var(--line);
 }
 .bx-path-sumt { font: 600 10.5px var(--mono); color: #e88a7d; }
+
+/* 逐回合推演表 */
+.bx-path-simbtn {
+  margin-top: 8px;
+  font: 600 10px var(--sans, system-ui);
+  padding: 3px 12px; border-radius: 999px;
+  background: rgba(74,158,255,.1); color: #7fbaff;
+  border: 1px solid rgba(74,158,255,.3); cursor: pointer;
+}
+.bx-path-simbtn:hover { background: rgba(74,158,255,.2); }
+
+.bx-sim-table {
+  margin-top: 8px; border-radius: 6px; overflow: hidden;
+  border: 1px solid var(--line);
+  font: 10.5px var(--mono);
+}
+.bx-sim-row {
+  display: grid;
+  grid-template-columns: 46px 1fr 62px 68px 58px;
+  gap: 8px; padding: 4px 10px;
+  border-bottom: 1px solid rgba(255,255,255,.03);
+  align-items: center;
+}
+.bx-sim-row:last-child { border-bottom: 0; }
+.bx-sim-head {
+  background: rgba(255,255,255,.05);
+  color: var(--fg3); font-weight: 700;
+  font-size: 9px; letter-spacing: .04em;
+}
+.bx-sim-row.dead { background: rgba(240,106,90,.08); }
+.bx-sim-t { color: var(--fg3); }
+.bx-sim-a { color: var(--fg); }
+.bx-sim-d { color: #e88a7d; text-align: right; }
+.bx-sim-h { color: var(--fg2); text-align: right; }
+.bx-sim-e { color: #7ee2b8; text-align: right; }
+.bx-sim-dead {
+  margin-top: 6px; font: 600 10.5px var(--mono); color: #f06a5a;
+}
+
+.bx-path-nofoe {
+  margin-top: 8px; font-size: 9.5px; color: var(--fg3);
+  line-height: 1.6; padding: 6px 8px;
+  background: rgba(255,255,255,.02); border-radius: 4px;
+}
 </style>
 </head>
 <body>
@@ -10210,6 +10254,66 @@ function bxLoadout() {
   return box;
 }
 
+/* ---- 逐回合推演 ----
+ * 用 foePack 里的技能伤害/耗能和策略的 act，模拟对手每回合出什么。
+ * 能量规则：每回合 +2（上限 10），聚能再 +2。
+ * 这是简化推演：不计特性、不计我方反击、不计换人的具体效果。
+ */
+function simulatePath(steps, pk) {
+  if (!pk || !pk.me || !Array.isArray(pk.skills)) return null;
+  const myHpMax = Number(pk.me.hp) || 0;
+  const foeSkills = pk.skills.filter(s => !s.missing);
+  let myHp = myHpMax;
+  let foeEnergy = Number(pk.foe && pk.foe.energy) || 0;
+  const log = [];
+  let deadTurn = 0;
+
+  for (let turn = 1; turn <= 25; turn++) {
+    // 这个回合属于哪个阶段
+    const step = steps.find(s => turn >= (s.from ?? 0) && turn <= (s.to ?? 99)) || steps[steps.length - 1];
+    if (!step) break;
+
+    const act = step.act || 'attack';
+    let action = null;
+
+    if (act === 'charge') {
+      foeEnergy = Math.min(10, foeEnergy + 2);
+      action = { name: '聚能', dmg: 0, cost: 0, kind: 'charge' };
+    } else if (act === 'switch') {
+      action = { name: '换人', dmg: 0, cost: 0, kind: 'switch' };
+    } else {
+      // 攻击 / 应对：优先出「能出得起」的最高伤害招；
+      // 如果最强那招只差 2 能量，先聚能一回合再说。
+      const allAtk = foeSkills.filter(s => !s.status).sort((a, b) => (b.dmg || 0) - (a.dmg || 0));
+      const top = allAtk[0] || null;
+      const usable = allAtk.filter(s => (s.cost || 0) <= foeEnergy);
+
+      if (top && (top.cost || 0) > foeEnergy && (top.cost || 0) <= foeEnergy + 2) {
+        // 差一点就能出最强的 → 聚能
+        foeEnergy = Math.min(10, foeEnergy + 2);
+        action = { name: '聚能（攒大招）', dmg: 0, cost: 0, kind: 'charge' };
+      } else if (usable.length) {
+        const best = usable[0];
+        action = { name: best.name, dmg: best.dmg || 0, cost: best.cost || 0, kind: 'attack' };
+        foeEnergy -= action.cost;
+      } else {
+        foeEnergy = Math.min(10, foeEnergy + 2);
+        action = { name: '聚能（能量不足）', dmg: 0, cost: 0, kind: 'charge' };
+      }
+    }
+
+    // 回合结束能量 +2
+    foeEnergy = Math.min(10, foeEnergy + 2);
+    myHp = Math.max(0, myHp - action.dmg);
+
+    log.push({ turn, phase: step.label || '', strat: (step.tag || '') + ' ' + (step.name || ''), action, myHp, foeEnergy });
+    if (myHp <= 0 && !deadTurn) { deadTurn = turn; break; }
+  }
+  return { log, deadTurn, myHpMax };
+}
+
+try { window.__simulatePath = simulatePath; } catch (e) {}
+
 /** 对手路径枚举面板 */
 function bxPathsPanel() {
   const box = el('div', 'bx-paths');
@@ -10287,22 +10391,54 @@ function bxPathsPanel() {
     });
     row.append(steps);
 
-    // 整条路径的威胁总结：按平均每回合伤害，算你第几回合会死
-    if (totalDmg > 0 && totalTurns > 0 && fpk && fpk.me) {
-      const myHp = Number(fpk.me.hp) || 0;
-      const perTurn = totalDmg / totalTurns;
-      const sum = el('div', 'bx-path-sum');
-      if (myHp > 0 && perTurn > 0) {
-        const death = Math.ceil(myHp / perTurn);
-        const danger = death <= 10;
-        sum.append(el('span', 'bx-path-sumt' + (danger ? ' danger' : ''),
-          '⚠ 按这条路径，你大约第 ' + death + ' 回合被打死' +
-          '（每回合约 -' + Math.round(perTurn) + '，你 ' + myHp + ' 血）'));
-      } else {
-        sum.append(el('span', 'bx-path-sumt', '整条路径约 -' + Math.round(totalDmg) + ' 血'));
-      }
-      row.append(sum);
+    // 逐回合推演（需要 foePack）
+    if (!fpk) {
+      row.append(el('div', 'bx-path-nofoe',
+        '要逐回合推演，请从计算器点「装配台」跳过来（会带上对手技能伤害）'));
     }
+    if (fpk) {
+      const sim = simulatePath(g.steps, fpk);
+      if (sim && sim.log.length) {
+        const table = el('div', 'bx-sim-table');
+        table.style.display = 'none';
+        const btn = el('button', 'bx-path-simbtn', '▸ 看逐回合推演');
+        btn.onclick = () => {
+          const open = table.style.display !== 'none';
+          table.style.display = open ? 'none' : 'block';
+          btn.textContent = open ? '▸ 看逐回合推演' : '收起逐回合';
+        };
+        row.append(btn);
+
+        {
+          // 表头
+          const head = el('div', 'bx-sim-row bx-sim-head');
+          head.append(el('span', 'bx-sim-t', '回合'));
+          head.append(el('span', 'bx-sim-a', '他出'));
+          head.append(el('span', 'bx-sim-d', '伤害'));
+          head.append(el('span', 'bx-sim-h', '你剩血'));
+          head.append(el('span', 'bx-sim-e', '他能量'));
+          table.append(head);
+
+          sim.log.forEach(r => {
+            const line = el('div', 'bx-sim-row' + (r.myHp <= 0 ? ' dead' : ''));
+            line.append(el('span', 'bx-sim-t', String(r.turn)));
+            line.append(el('span', 'bx-sim-a', r.action.name));
+            line.append(el('span', 'bx-sim-d', r.action.dmg ? '-' + r.action.dmg : '—'));
+            line.append(el('span', 'bx-sim-h', String(r.myHp)));
+            line.append(el('span', 'bx-sim-e', String(r.foeEnergy)));
+            table.append(line);
+          });
+          row.append(table);
+
+          if (sim.deadTurn) {
+            row.append(el('div', 'bx-sim-dead',
+              '⚠ 第 ' + sim.deadTurn + ' 回合被打死'));
+          }
+        }
+      }
+    }
+
+
 
     list.append(row);
   });
