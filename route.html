@@ -61,6 +61,7 @@
 .how b{color:var(--tx)}
 @media(max-width:900px){.route{grid-template-columns:1fr}.sum{grid-template-columns:repeat(2,1fr)}}
 
+.lockbar[hidden]{display:none}
 .lockbar{display:flex;align-items:center;gap:10px;background:#132019;border:1px solid #2FBF71;
   border-radius:10px;padding:9px 13px;margin-bottom:12px;font-size:12.5px;color:#7DDDA8}
 .lockbar b{color:#D6D8DC}
@@ -1277,7 +1278,7 @@
       var on = k === leadM ? ' on' : '';
       htmlM += '<button class="lb-btn' + on + '" data-k="' + k + '">' +
                '<span class="n">' + m.n + '</span>' +
-               '<span class="s">' + o.wins + '/' + o.total + ' 胜</span></button>';
+               '<span class="s">' + (o.total ? Math.round(o.wins / o.total * 100) : 0) + '%</span></button>';
     });
     var box = document.getElementById('leadM');
     box.innerHTML = htmlM;
