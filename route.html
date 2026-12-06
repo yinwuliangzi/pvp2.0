@@ -211,6 +211,15 @@
 .fl-change.foe .ch-in { background: rgba(224,99,74,.16); color: #f0a08c; }
 .fl-change.me .ch-in { background: rgba(47,191,113,.16); color: #8ee0b4; }
 
+
+/* 路径图补充 */
+.fl-node .hp {
+  display: block; font-size: 9px; color: var(--di);
+  margin-top: 2px; font-family: var(--mono);
+}
+.fl-node.me2 { background: rgba(74,158,255,.06); border-color: rgba(74,158,255,.2); }
+.fl-node.me2 b { color: #9fc4ff; }
+.fl-edge .hits { font-size: 8.5px; color: var(--di); margin-top: 1px; }
 </style>
 </head>
 <body data-page="route">
@@ -226,7 +235,6 @@
   <div class="leadbar"><span class="lb">对方首发</span><div id="leadF" style="display:flex;gap:6px;flex-wrap:wrap"></div></div>
 
   <div id="flowWrap" style="margin:16px 0"></div>
-  <div id="matrixWrap" style="margin:16px 0"></div>
 
   <div class="route">
     <div class="steps" id="steps"></div>
@@ -251,9 +259,9 @@
   function pct(x){ return Math.max(0, Math.round(x * 100)); }
 
 
-  // 对位矩阵：6×6，每格「我几击 / 他几击」
 
-  // 路径图：把整局的精灵流动画成横向链路
+  
+  // 路径图：首发 → 逐场 → 换人
   function renderFlow(p) {
     var host = document.getElementById('flowWrap');
     if (!host) return;
@@ -264,68 +272,43 @@
     html += '<div class="fl-track">';
 
     p.steps.forEach(function (s, k) {
-      if (k === 0) {
-        // 起点：我方首发
-        html += '<div class="fl-node start"><b>' + D.my[s.i].n + '</b><i>' + D.my[s.i].t + '</i></div>';
-      }
-      // 战斗箭头
+      var myBefore = Math.round(s.bm * 100), myAfter = Math.round(s.am * 100);
+      var foeBefore = Math.round(s.bf * 100), foeAfter = Math.round(s.af * 100);
+      var hits = '';
+      try {
+        if (D.T && D.T[s.i] && D.T[s.i][s.j]) {
+          hits = D.T[s.i][s.j][0] + '/' + D.T[s.i][s.j][1] + '击';
+        }
+      } catch (e) {}
+
+      html += '<div class="fl-node ' + (k === 0 ? 'start' : 'me2') + '">' +
+        '<b>' + D.my[s.i].n + '</b>' +
+        '<i>' + D.my[s.i].t + '</i>' +
+        '<span class="hp">' + myBefore + '% → ' + myAfter + '%</span>' +
+      '</div>';
+
       html += '<div class="fl-edge ' + (s.win ? 'win' : 'lose') + '">' +
         '<span class="arrow">→</span>' +
         '<span class="lbl">' + (s.win ? '胜' : '负') + ' · ' + s.rounds + '回合</span>' +
+        (hits ? '<span class="hits">' + hits + '</span>' : '') +
       '</div>';
-      // 对手节点
-      html += '<div class="fl-node foe' + (s.win ? ' dead' : '') + '">' +
-        '<b>' + D.foe[s.j].n + '</b><i>' + D.foe[s.j].t + '</i></div>';
 
-      // 换人
+      html += '<div class="fl-node foe' + (s.win ? ' dead' : '') + '">' +
+        '<b>' + D.foe[s.j].n + '</b>' +
+        '<i>' + D.foe[s.j].t + '</i>' +
+        '<span class="hp">' + foeBefore + '% → ' + foeAfter + '%</span>' +
+      '</div>';
+
       if (s.link) {
         var byFoe = s.link.side === 'foe';
         html += '<div class="fl-change ' + (byFoe ? 'foe' : 'me') + '">' +
           '<span class="ch-lbl">' + (byFoe ? '对方换' : '我方换') + '</span>' +
           '<span class="ch-in">' + s.link.in + '</span>' +
         '</div>';
-        if (byFoe) {
-          // 对方换上的人成为下一个对手节点（已由下一步渲染）
-        } else {
-          // 我方换上的人
-          html += '<div class="fl-node start"><b>' + s.link.in + '</b><i>换上</i></div>';
-        }
       }
     });
 
     html += '</div></div>';
-    host.innerHTML = html;
-  }
-
-  function renderMatrix() {
-    var host = document.getElementById('matrixWrap');
-    if (!host) return;
-    var TT = D.T;
-    if (!TT || !TT.length) { host.innerHTML = ''; return; }
-
-    var html = '<div class="mx-wrap">';
-    html += '<div class="mx-title">对位矩阵 <span>每格：我几击 / 他几击 · 小的赢</span></div>';
-    html += '<table class="mx">';
-
-    // 表头（对方）
-    html += '<thead><tr><th class="corner">我方 \\ 对方</th>';
-    D.foe.forEach(function (f) {
-      html += '<th>' + f.n + '<i>' + (f.t || '') + '</i></th>';
-    });
-    html += '</tr></thead><tbody>';
-
-    D.my.forEach(function (m, i) {
-      html += '<tr><th class="rowh">' + m.n + '<i>' + (m.t || '') + '</i></th>';
-      D.foe.forEach(function (f, j) {
-        var pair = TT[i] && TT[i][j];
-        if (!pair) { html += '<td class="na">—</td>'; return; }
-        var my = pair[0], foe = pair[1];
-        var cls = my < foe ? 'win' : my > foe ? 'lose' : 'even';
-        html += '<td class="' + cls + '"><b>' + my + '</b>/' + foe + '</td>';
-      });
-      html += '</tr>';
-    });
-    html += '</tbody></table></div>';
     host.innerHTML = html;
   }
 
@@ -334,10 +317,10 @@
     var p = Core.path(leadM, leadF);
     renderLeadButtons(p);
     renderSum(p);
+    renderFlow(p);
     renderSteps(p);
     renderSide(p);
     renderFlow(p);
-    renderMatrix();
   }
 
   function renderLeadButtons(p) {
