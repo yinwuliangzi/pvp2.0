@@ -159,11 +159,6 @@
     <span class="sub">从首发到收尾 · 双方按最优应对推演</span>
   </div>
 
-  <div class="rt-tabs" style="display:flex;gap:8px;margin:0 0 16px">
-    <button class="rt-tab on" data-tab="duel">对局路径</button>
-    <button class="rt-tab" data-tab="paths">对手路径</button>
-  </div>
-  <div id="pathsWrap" style="display:none"></div>
   <div id="lockBar" class="lockbar" hidden></div>
   <div class="sum" id="sum"></div>
   <div class="leadbar"><span class="lb">我方首发</span><div id="leadM" style="display:flex;gap:6px;flex-wrap:wrap"></div></div>
@@ -179,8 +174,6 @@
 
 <script src="core.js"></script>
 <script src="duel-data.js"></script>
-<script src="strategy-space.js"></script>
-<script src="route-paths.js"></script>
 <script src="duel-nav.js"></script>
 <script src="duel-touch.js"></script>
 <script>
@@ -288,11 +281,24 @@
         '<span class="res ' + (s.win ? 'w' : 'l') + '">' + (s.win ? '我方胜' : '我方负') + '</span>' +
       '</div>';
 
+      // 几击打死（来自对位表）
+      var hitsTxt = '';
+      try {
+        var TT = D.T;
+        if (TT && TT[s.i] && TT[s.i][s.j]) {
+          var myHits = TT[s.i][s.j][0];
+          var foeHits = TT[s.i][s.j][1];
+          hitsTxt = '<span style="font-size:10px;color:var(--mu);margin-left:8px">' +
+            '我 ' + myHits + ' 击 · 他 ' + foeHits + ' 击</span>';
+        }
+      } catch (e) {}
+
       html += '<div style="display:flex;align-items:center;gap:8px;margin-top:5px">';
       html += bar(m.n, s.bm, s.am, s.win);
       html += '<span style="font-size:10px;color:var(--di)">—</span>';
       html += bar(f.n, s.bf, s.af, !s.win);
       html += '</div>';
+      if (hitsTxt) html += '<div style="padding-left:2px">' + hitsTxt + '</div>';
 
       if (s.link) {
         html += '<div class="link">' + (s.link.side === 'foe' ? '对方 ' : '我方 ') +
@@ -387,34 +393,5 @@
 })();
 </script>
 
-<script>
-(function(){
-  var tabs = document.querySelectorAll('.rt-tab');
-  var pathsWrap = document.getElementById('pathsWrap');
-  var duelWrap = document.querySelector('.sum');
-  function show(which) {
-    var isPaths = which === 'paths';
-    pathsWrap.style.display = isPaths ? '' : 'none';
-    // 隐藏原有的对局路径内容
-    ['#sum','.leadbar','.route'].forEach(function(sel){
-      document.querySelectorAll(sel).forEach(function(n){
-        n.style.display = isPaths ? 'none' : '';
-      });
-    });
-    tabs.forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-tab') === which); });
-    if (isPaths && window.RoutePaths && !pathsWrap.dataset.done) {
-      pathsWrap.dataset.done = '1';
-      window.RoutePaths.render(pathsWrap);
-    }
-  }
-  tabs.forEach(function(b){
-    b.addEventListener('click', function(){ show(b.getAttribute('data-tab')); });
-  });
-  // 样式
-  var st = document.createElement('style');
-  st.textContent = '.rt-tab{font:inherit;font-size:12.5px;padding:6px 16px;border-radius:8px;cursor:pointer;background:#10141B;border:1px solid var(--ln);color:var(--mu)}.rt-tab:hover{border-color:#39414F;color:var(--tx)}.rt-tab.on{background:#1D2740;border-color:var(--acc);color:#C3CDFF}';
-  document.head.appendChild(st);
-})();
-</script>
 </body>
 </html>
