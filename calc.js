@@ -1547,25 +1547,24 @@
     return scored;
   }
 
-  /** 左侧技能卡用：这招交出去之后，你还能扛几下 */
+  /** 左侧技能卡用：这招打掉对方多少。
+   *  不写「我剩多少 / 还能扛几下」—— 那个 previewLine 已经在说了，避免重复。
+   */
   function opponentRisk(myHpLeft) {
-    if (!(myHpLeft > 0)) return "⚠ 这招打完你就倒了";
-    var maxDmg = 0;
-    try {
-      var foeS = sideStats("foe"), mineS = sideStats("mine");
-      (state.foe.moves || []).forEach(function (n) {
-        var k = n ? skillByName(n) : null;
-        if (!k || !k.p) return;
-        var d = hitDamage("foe", k, foeS, mineS);
-        if (d > maxDmg) maxDmg = d;
-      });
-    } catch (e) {}
-    if (!maxDmg) return "";
-    var hits = Math.floor(myHpLeft / maxDmg);
-    if (hits <= 0) return "⚠ 他下回合就能反杀";
-    if (hits === 1) return "⚠ 只够扛一下（他最多 −" + maxDmg + "）";
-    if (hits === 2) return "够扛两下（他最多 −" + maxDmg + "）";
-    return "还能扛 " + hits + " 下（他最多 −" + maxDmg + "）";
+    return "";
+  }
+
+  /** 这招对对方造成的伤害占比。
+   *  只说百分比，不重复「剩多少」—— previewLine 已经给了。
+   */
+  function damageShare(dmg, foeHpNow) {
+    if (!(dmg > 0) || !(foeHpNow > 0)) return "";
+    var pct = Math.round(dmg / foeHpNow * 100);
+    if (pct >= 100) return "";
+    if (pct >= 70) return "打掉 " + pct + "%（重创）";
+    if (pct >= 40) return "打掉 " + pct + "%";
+    if (pct >= 15) return "打掉 " + pct + "%";
+    return "只打掉 " + pct + "%";
   }
 
   function opponentLean(myHpLeft) {
@@ -1673,10 +1672,13 @@
           });
           var dv = stateDelta(dmg >= hpNow, myHpLeft - best, best, (Number(state.mine.energy) || 0) - costOf("mine", sk));
           // 左侧只给「用这招之后他会怎样」的结论；完整的技能+概率列表在右侧详情
-          var risk = "";
-          try { risk = opponentRisk(myHpLeft - dmg); } catch (e) {}
-          var riskCls = /反杀/.test(risk) ? "bad" : /聚能/.test(risk) ? "" : "";
-          return "<div class='mcard-note preview " + riskCls + "'>↩ " + (risk || '—') + "</div>" +
+          // 只说「这招对对方打掉多少」；我剩多少由上面 previewLine 负责
+          var share = "";
+          try { share = damageShare(dmg, hpNow); } catch (e) {}
+          var shareHtml = share
+            ? "<div class='mcard-note preview'>↩ " + share + "</div>"
+            : "";
+          return shareHtml +
                  "<div class='mcard-note preview " + (dv > 0 ? "good" : dv < 0 ? "bad" : "") + "'>📊 局面 " + (dv > 0 ? "+" : "") + dv + "</div>";
         })() : "") +
         "</div>";
