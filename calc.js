@@ -1547,6 +1547,27 @@
     return scored;
   }
 
+  /** 左侧技能卡用：这招交出去之后，你还能扛几下 */
+  function opponentRisk(myHpLeft) {
+    if (!(myHpLeft > 0)) return "⚠ 这招打完你就倒了";
+    var maxDmg = 0;
+    try {
+      var foeS = sideStats("foe"), mineS = sideStats("mine");
+      (state.foe.moves || []).forEach(function (n) {
+        var k = n ? skillByName(n) : null;
+        if (!k || !k.p) return;
+        var d = hitDamage("foe", k, foeS, mineS);
+        if (d > maxDmg) maxDmg = d;
+      });
+    } catch (e) {}
+    if (!maxDmg) return "";
+    var hits = Math.floor(myHpLeft / maxDmg);
+    if (hits <= 0) return "⚠ 他下回合就能反杀";
+    if (hits === 1) return "⚠ 只够扛一下（他最多 −" + maxDmg + "）";
+    if (hits === 2) return "够扛两下（他最多 −" + maxDmg + "）";
+    return "还能扛 " + hits + " 下（他最多 −" + maxDmg + "）";
+  }
+
   function opponentLean(myHpLeft) {
     var list = foeOptions();
     if (!list.length) return "对手动作不明（没有可用的招式数据）";
@@ -1651,8 +1672,12 @@
             if (d2 > best) best = d2;
           });
           var dv = stateDelta(dmg >= hpNow, myHpLeft - best, best, (Number(state.mine.energy) || 0) - costOf("mine", sk));
-          // 「对手推测」已在右侧详情里完整列出（含全部技能 + 概率），这里不再重复
-          return "<div class='mcard-note preview " + (dv > 0 ? "good" : dv < 0 ? "bad" : "") + "'>📊 局面 " + (dv > 0 ? "+" : "") + dv + "</div>";
+          // 左侧只给「用这招之后他会怎样」的结论；完整的技能+概率列表在右侧详情
+          var risk = "";
+          try { risk = opponentRisk(myHpLeft - dmg); } catch (e) {}
+          var riskCls = /反杀/.test(risk) ? "bad" : /聚能/.test(risk) ? "" : "";
+          return "<div class='mcard-note preview " + riskCls + "'>↩ " + (risk || '—') + "</div>" +
+                 "<div class='mcard-note preview " + (dv > 0 ? "good" : dv < 0 ? "bad" : "") + "'>📊 局面 " + (dv > 0 ? "+" : "") + dv + "</div>";
         })() : "") +
         "</div>";
     });
