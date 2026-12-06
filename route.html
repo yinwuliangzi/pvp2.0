@@ -380,6 +380,32 @@
   width: 26px; color: var(--di); font-size: 12px;
   padding-bottom: 30px;
 }
+
+/* 对手模拟演练 */
+.sim-wrap { background: var(--p); border: 1px solid var(--ln); border-radius: 12px; padding: 14px 16px; }
+.sim-hd { display: flex; align-items: baseline; gap: 10px; margin-bottom: 6px; }
+.sim-hd .t { font-size: 14px; font-weight: 800; }
+.sim-hd .s { font-size: 11px; color: var(--di); }
+.sim-sum { font-size: 11.5px; color: var(--mu); margin-bottom: 14px; }
+.sim-sum b { color: var(--win); font-size: 14px; font-weight: 800; }
+
+.sim-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.sim-card {
+  padding: 9px 12px; border-radius: 8px;
+  background: var(--p2); border: 1px solid var(--ln);
+  border-left: 3px solid var(--ln);
+}
+.sim-card.win { border-left-color: var(--win); }
+.sim-card.lose { border-left-color: var(--lose); }
+
+.sc-hd { display: flex; align-items: baseline; gap: 7px; margin-bottom: 5px; }
+.sc-hd .nm { font-size: 12px; font-weight: 600; color: var(--tx); }
+.sc-hd .tp { font-size: 9.5px; color: var(--di); }
+.sc-hd .res { margin-left: auto; font-size: 10px; font-weight: 700; padding: 1px 7px; border-radius: 4px; }
+.sim-card.win .res { background: rgba(47,191,113,.16); color: #7DDDA8; }
+.sim-card.lose .res { background: rgba(224,99,74,.16); color: #F0A08C; }
+
+.sc-body { display: flex; gap: 12px; font-size: 10px; color: var(--mu); }
 </style>
 </head>
 <body data-page="route">
@@ -394,7 +420,7 @@
   <div class="leadbar"><span class="lb">我方首发</span><div id="leadM" style="display:flex;gap:6px;flex-wrap:wrap"></div></div>
   <div class="leadbar"><span class="lb">对方首发</span><div id="leadF" style="display:flex;gap:6px;flex-wrap:wrap"></div></div>
 
-  <div id="flowWrap" style="margin:16px 0"></div>
+  <div id="simWrap" style="margin:16px 0"></div>
 
   <div class="route">
     <div class="steps" id="steps"></div>
@@ -421,73 +447,75 @@
 
 
   
-  // 对局路径：横向流程 + 换人分支
-  function renderFlow(p) {
-    var host = document.getElementById('flowWrap');
-    if (!host) return;
-    if (!p.steps.length) { host.innerHTML = ''; return; }
-
-    // 统计
-    var winRounds = p.steps.filter(function (s) { return s.win; }).length;
-    var totalRounds = p.steps.reduce(function (a, s) { return a + (s.rounds || 0); }, 0);
-
-    var html = '<div class="fl-wrap">';
-    html += '<div class="fl-hd">';
-    html += '<span class="t">对局路径</span>';
-    html += '<span class="s">' + (winRounds >= p.steps.length / 2 ? '我方占优' : '劣势') +
-      ' · 共 ' + p.steps.length + ' 场 · ' + totalRounds + ' 回合</span>';
-    html += '</div>';
-
-    html += '<div class="fl-track">';
+  function renderSteps(p) {
+    var html = '';
+    var turnIdx = 0, best = -1;
+    p.steps.forEach(function (s, k) { var left = 1 - s.bf; if (s.win && left > best) { best = left; turnIdx = k; } });
 
     p.steps.forEach(function (s, k) {
-      var myB = Math.round(s.bm * 100), myA = Math.round(s.am * 100);
-      var foB = Math.round(s.bf * 100), foA = Math.round(s.af * 100);
-      var hits = '';
-      try { if (D.T && D.T[s.i] && D.T[s.j]) hits = D.T[s.i][s.j][0] + '/' + D.T[s.i][s.j][1]; } catch (e) {}
+      var m = D.my[s.i], f = D.foe[s.j];
+      var phase = '';
+      if (k === 0) phase = '开局 · 首发对位，决定节奏';
+      else if (k === 1) phase = '中盘 · 换人与消耗，决定谁先被打穿';
+      else if (k === p.steps.length - 1) phase = '收尾 · 算斩杀线收尾';
+      if (phase) html += '<div class="phase">' + phase + '</div>';
 
-      // 一场 = 一个竖列：我方卡 / 箭头 / 对方卡
-      html += '<div class="fl-col">';
+      var isTurn = k === turnIdx;
+      html += '<div class="step ' + (s.win ? 'win' : 'lose') + (isTurn ? ' turn' : '') + '">';
+      html += '<div class="top">' +
+        '<span class="idx">' + (k + 1) + '</span>' +
+        '<span class="who">' + m.n + '</span><span class="tp">' + m.t + '</span>' +
+        '<span class="mid">' + (s.fast ? '我方先手 · ' : '对方先手 · ') + s.rounds + ' 回合</span>' +
+        (isTurn ? '<span class="badge-turn">转折点 · 险胜</span>' : '') +
+        '<span class="res ' + (s.win ? 'w' : 'l') + '">' + (s.win ? '我方胜' : '我方负') + '</span>' +
+      '</div>';
 
-      // 我方
-      html += '<div class="fl-mon me' + (myA <= 0 ? ' dead' : '') + '">';
-      html += '<b>' + D.my[s.i].n + '</b><i>' + D.my[s.i].t + '</i>';
-      html += '<span class="hp">' + myB + '%→' + myA + '%</span>';
+      html += '<div style="display:flex;align-items:center;gap:8px;margin-top:5px">';
+      html += bar(m.n, s.bm, s.am, s.win);
+      html += '<span style="font-size:10px;color:var(--di)">—</span>';
+      html += bar(f.n, s.bf, s.af, !s.win);
       html += '</div>';
 
-      // 中间：胜负 + 击数 + 回合
-      html += '<div class="fl-mid ' + (s.win ? 'w' : 'l') + '">';
-      html += '<span class="ar">↓</span>';
-      html += '<span class="rw">' + (s.win ? '胜' : '负') + '</span>';
-      if (hits) html += '<span class="ht">' + hits + '</span>';
-      html += '<span class="rd">' + s.rounds + '回</span>';
-      html += '</div>';
+      // 几击 + 建议
+      var hitsTxt = '';
+      try {
+        var TT = D.T;
+        if (TT && TT[s.i] && TT[s.i][s.j]) {
+          var myHits = TT[s.i][s.j][0];
+          var foeHits = TT[s.i][s.j][1];
+          var adv = '', advCls = '';
+          if (s.win) {
+            if (myHits < foeHits) { adv = '稳赢 · 直接打'; advCls = 'good'; }
+            else { adv = '险胜 · 打完就换'; advCls = 'ok'; }
+          } else {
+            if (s.bm < 0.6) { adv = '血不够 · 别送，早换'; advCls = 'bad'; }
+            else if (myHits >= foeHits + 2) { adv = '打不过 · 该换人'; advCls = 'bad'; }
+            else { adv = '五五开 · 拼先手'; advCls = 'ok'; }
+          }
+          hitsTxt = '<div style="display:flex;align-items:center;gap:8px;margin-top:5px;padding-left:2px">' +
+            '<span style="font-size:10px;color:var(--mu)">我 ' + myHits + ' 击 · 他 ' + foeHits + ' 击</span>' +
+            '<span class="adv ' + advCls + '">' + adv + '</span>' +
+          '</div>';
+        }
+      } catch (e) {}
+      html += hitsTxt;
 
-      // 对方
-      html += '<div class="fl-mon foe' + (foA <= 0 ? ' dead' : '') + '">';
-      html += '<b>' + D.foe[s.j].n + '</b><i>' + D.foe[s.j].t + '</i>';
-      html += '<span class="hp">' + foB + '%→' + foA + '%</span>';
-      html += '</div>';
-
-      // 换人分支（列底）
       if (s.link) {
-        var byFoe = s.link.side === 'foe';
-        html += '<div class="fl-next ' + (byFoe ? 'foe' : 'me') + '">';
-        html += '<span class="k">' + (byFoe ? '对方换' : '我方换') + '</span>';
-        html += '<span class="v">' + s.link.in + '</span>';
-        html += '</div>';
+        html += '<div class="link">' + (s.link.side === 'foe' ? '对方 ' : '我方 ') +
+                '<b>' + s.link.out + '</b> 倒下 → 换上 <b>' + s.link.in + '</b>，' + s.link.why + '</div>';
       }
-
       html += '</div>';
-
-      // 列之间的箭头
-      if (k < p.steps.length - 1) {
-        html += '<div class="fl-join"><span>→</span></div>';
-      }
     });
+    document.getElementById('steps').innerHTML = html;
 
-    html += '</div></div>';
-    host.innerHTML = html;
+    function bar(name, before, after, win) {
+      var c = win ? 'var(--win)' : 'var(--lose)';
+      return '<div style="flex:1;min-width:0">' +
+        '<div style="display:flex;justify-content:space-between;font-size:10px;color:var(--mu)">' +
+          '<span>' + name + '</span><span>' + pct(before) + '% → ' + pct(after) + '%</span></div>' +
+        '<div class="hpb" style="margin-top:3px"><div class="bar"><i style="width:' + pct(before) + '%;background:' + c + '"></i></div></div>' +
+      '</div>';
+    }
   }
 
   function render() {
@@ -495,9 +523,10 @@
     var p = Core.path(leadM, leadF);
     renderLeadButtons(p);
     renderSum(p);
-    renderFlow(p);
+    renderSteps(p);
     renderSide(p);
-    renderFlow(p);
+    renderSim();
+
   }
 
   function renderLeadButtons(p) {
@@ -563,6 +592,62 @@
     }
   }
 
+
+  // 对手模拟演练：假设对方用不同首发，各跑一遍，看结果
+  function renderSim() {
+    var host = document.getElementById('simWrap');
+    if (!host) return;
+    if (!window.Core || typeof Core.path !== 'function') { host.innerHTML = ''; return; }
+
+    var rows = [];
+    D.foe.forEach(function (f, k) {
+      var r = Core.path(leadM, k);
+      var win = r.win;
+      var left = r.left;
+      var rounds = r.steps.length;
+      // 我方剩几只
+      var aliveM = 0, aliveF = 0;
+      try {
+        var hm = D.my.map(function () { return 1; });
+        var hf = D.foe.map(function () { return 1; });
+        r.steps.forEach(function (s) {
+          if (s.win) hf[s.j] = 0; else hm[s.i] = 0;
+        });
+        aliveM = hm.filter(function (x) { return x > 0; }).length;
+        aliveF = hf.filter(function (x) { return x > 0; }).length;
+      } catch (e) {}
+      rows.push({ name: f.n, t: f.t, win: win, left: left, rounds: rounds, aliveM: aliveM, aliveF: aliveF });
+    });
+
+    var wins = rows.filter(function (x) { return x.win; }).length;
+
+    var html = '<div class="sim-wrap">';
+    html += '<div class="sim-hd">';
+    html += '<span class="t">对手模拟演练</span>';
+    html += '<span class="s">假设对方用这 6 只首发，各跑一遍</span>';
+    html += '</div>';
+
+    html += '<div class="sim-sum">我方胜 <b>' + wins + '</b> / ' + rows.length + ' 种对方首发</div>';
+
+    html += '<div class="sim-grid">';
+    rows.forEach(function (r) {
+      html += '<div class="sim-card ' + (r.win ? 'win' : 'lose') + '">';
+      html += '<div class="sc-hd">';
+      html += '<span class="nm">' + r.name + '</span>';
+      html += '<span class="tp">' + r.t + '</span>';
+      html += '<span class="res">' + (r.win ? '我方胜' : '我方负') + '</span>';
+      html += '</div>';
+      html += '<div class="sc-body">';
+      html += '<span>共 ' + r.rounds + ' 场</span>';
+      html += '<span>我方剩 ' + r.aliveM + ' 只</span>';
+      html += '<span>对方剩 ' + r.aliveF + ' 只</span>';
+      html += '</div>';
+      html += '</div>';
+    });
+    html += '</div></div>';
+
+    host.innerHTML = html;
+  }
 
   function renderSide(p) {
     var html = '';
