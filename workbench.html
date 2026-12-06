@@ -2247,17 +2247,24 @@ pre.code {
   background: var(--bg2); border: 1px solid var(--line);
   border-left: 3px solid rgba(74,158,255,.4);
 }
-.pb-paths .bx-path-hd { gap: 10px; margin-bottom: 6px; }
+.pb-paths .bx-path-hd { gap: 10px; margin-bottom: 8px; }
 .pb-paths .bx-path-idx {
   font-size: 10px; padding: 1px 7px; border-radius: 4px;
   background: rgba(74,158,255,.15); color: var(--acc);
 }
-.pb-paths .bx-path-roles { font-size: 13px; }
-.pb-paths .bx-path-count { font-size: 10.5px; color: var(--fg2); }
-.pb-paths .bx-path-acts { gap: 6px; margin-top: 2px; }
+.pb-paths .bx-path-roles { font-size: 13px; font-weight: 600; }
+
+.bx-path-steps { display: flex; flex-direction: column; gap: 4px; }
+.bx-path-step { display: flex; align-items: baseline; gap: 10px; }
+.bx-path-turn {
+  font: 10px var(--mono); color: var(--fg3);
+  flex: 0 0 78px; text-align: right;
+  font-variant-numeric: tabular-nums;
+}
 .pb-paths .bx-path-act {
-  font-size: 10px; padding: 2px 7px; border-radius: 4px;
-  background: rgba(255,255,255,.05); color: var(--fg3);
+  font-size: 11px; padding: 2px 8px; border-radius: 4px;
+  background: rgba(255,255,255,.05); color: var(--fg2);
+  border: 1px solid var(--line);
 }
 .pb-paths .bx-sh { display: none; }
 </style>
@@ -9626,7 +9633,7 @@ function enumerateFoePaths() {
     }
   })(0, []);
 
-  // 按 role 序列聚类
+  // 按 role 序列聚类，同时记下每个阶段的回合段和策略名
   const groups = {};
   for (const combo of combos) {
     const roles = combo.map(s => (s && s.role) || '?');
@@ -9636,9 +9643,16 @@ function enumerateFoePaths() {
         key,
         roles,
         count: 0,
-        sample: combo,
-        acts: combo.map(s => (s && s.act) || '?'),
-        names: combo.map(s => (s && (s.tag || '') + ' ' + (s.name || '')) || '—'),
+        steps: combo.map((s, i) => ({
+          role: (s && s.role) || '?',
+          roleCn: ROLE_CN[(s && s.role) || '?'] || '?',
+          tag: (s && s.tag) || '',
+          name: (s && s.name) || '—',
+          act: (s && s.act) || '?',
+          label: phases[i] ? (phases[i].label || phases[i].key) : '',
+          from: phases[i] ? phases[i].from : null,
+          to: phases[i] ? phases[i].to : null,
+        })),
       };
     }
     groups[key].count++;
@@ -9648,6 +9662,34 @@ function enumerateFoePaths() {
 }
 
 const ROLE_CN = { info: '情报', tank: '联防', sweep: '收割', '?': '?' };
+
+/** 把角色序列翻译成一句人话（打法特点） */
+function pathTitle(steps) {
+  const roles = steps.map(s => s.role || '?');
+  const n = roles.length;
+  const first = roles.slice(0, Math.ceil(n / 2));
+  const last = roles.slice(Math.floor(n / 2));
+
+  const allInfo = roles.every(r => r === 'info');
+  const allTank = roles.every(r => r === 'tank');
+  const allSweep = roles.every(r => r === 'sweep');
+  if (allInfo) return '全程试探';
+  if (allTank) return '全程联防';
+  if (allSweep) return '全程收割';
+
+  const earlyInfo = first.filter(r => r === 'info').length >= first.length / 2;
+  const earlyTank = first.filter(r => r === 'tank').length >= first.length / 2;
+  const lateSweep = last.filter(r => r === 'sweep').length > last.length / 2;
+  const lateTank = last.filter(r => r === 'tank').length > last.length / 2;
+
+  if (earlyInfo && lateSweep) return '前期试探 · 后期收割';
+  if (earlyTank && lateSweep) return '前期联防 · 后期收割';
+  if (earlyInfo && lateTank) return '前期试探 · 后期联防';
+  if (earlyTank && lateTank) return '全程联防';
+  if (lateSweep) return '偏后期收割';
+  if (earlyInfo) return '偏前期试探';
+  return '混合打法';
+}
 
 function bxRisk(chain) {
   try { return chainRisk(chain); } catch (e) {
@@ -10174,24 +10216,25 @@ function bxPathsPanel() {
 
   // 分组列表
   const list = el('div', 'bx-paths-list');
-  info.groups.slice(0, 8).forEach((g, i) => {
+  info.groups.slice(0, 10).forEach((g, i) => {
     const row = el('div', 'bx-path');
-    const pct = info.combos ? Math.round(g.count / info.combos * 100) : 0;
 
     const hd2 = el('div', 'bx-path-hd');
     hd2.append(el('span', 'bx-path-idx', String(i + 1)));
-    const roles = g.roles.map(r => ROLE_CN[r] || r).join(' → ');
-    hd2.append(el('span', 'bx-path-roles', roles));
-    hd2.append(el('span', 'bx-path-count', g.count + ' 条 · ' + pct + '%'));
+    // 标题：打法特点（人话）
+    hd2.append(el('span', 'bx-path-roles', pathTitle(g.steps)));
     row.append(hd2);
 
-    // 代表路径的每阶段策略名
-    const acts = el('div', 'bx-path-acts');
-    g.names.forEach((nm, k) => {
-      if (k >= 5) return;
-      acts.append(el('span', 'bx-path-act', nm));
+    // 每个阶段一行：回合段 + 策略
+    const steps = el('div', 'bx-path-steps');
+    g.steps.forEach(s => {
+      const line = el('div', 'bx-path-step');
+      line.append(el('span', 'bx-path-turn', (s.from ?? '?') + '-' + (s.to ?? '?') + ' 回合'));
+      line.append(el('span', 'bx-path-act', (s.tag || '') + ' ' + s.name));
+      steps.append(line);
     });
-    row.append(acts);
+    row.append(steps);
+
     list.append(row);
   });
   body.append(list);
