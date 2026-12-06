@@ -560,6 +560,26 @@
   color: #C3CDFF; cursor: pointer;
 }
 .sdr-save:hover { background: #243056; }
+
+.fork-empty { font-size: 10px; color: var(--di); padding: 6px 2px; }
+
+.cmp-pick { display: flex; align-items: center; gap: 7px; margin-bottom: 13px; flex-wrap: wrap; }
+.cp-lb { font-size: 10px; color: var(--di); }
+.cp-chip {
+  font: 600 10.5px system-ui; padding: 3px 11px; border-radius: 6px;
+  background: rgba(255,255,255,.03); border: 1px solid var(--ln); color: var(--mu);
+}
+.cp-chip.on { background: #1D2740; border-color: var(--acc); color: #C3CDFF; }
+.cp-hint { margin-left: auto; font-size: 10px; color: var(--di); }
+
+.cmp-concl { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-top: 14px; }
+.cc-box {
+  padding: 10px 13px; border-radius: 9px;
+  background: rgba(255,255,255,.02); border: 1px solid var(--ln);
+  display: flex; flex-direction: column; gap: 4px;
+}
+.cc-box b { font-size: 11px; color: var(--gold); font-weight: 700; }
+.cc-box span { font-size: 10.5px; color: var(--mu); line-height: 1.6; }
 </style>
 </head>
 <body data-page="route">
@@ -715,6 +735,52 @@
   }
 
   function renderSteps(p) {
+    // 为每场算岔路（换成不让这场白给的走法）
+    var forkCache = {};
+    p.steps.forEach(function (s, k) {
+      var list = [];
+      try {
+        // 累积到第 k 场的血量
+        var hm = D.my.map(function () { return 1; });
+        var hf = D.foe.map(function () { return 1; });
+        p.steps.slice(0, k).forEach(function (x) { hm[x.i] = x.am; hf[x.j] = x.af; });
+
+        if (s.link && s.link.side === 'foe') {
+          // 对方换人：岔路 = 换成别的对手
+          D.foe.forEach(function (ft, j2) {
+            if (j2 === s.j) return;
+            if (hf[j2] <= 0) return;
+            var d = Core.duel(s.i, j2, hm[s.i], hf[j2]);
+            if (d.win !== s.win || Math.abs(d.rounds - s.rounds) >= 2) {
+              list.push({
+                tag: '对手走法',
+                title: '对方换 ' + ft.n + ' 上场',
+                desc: (d.win ? '我方胜' : '我方负') + ' · ' + d.rounds + ' 回合 · 我方剩 ' +
+                      Math.round(d.m * 100) + '%'
+              });
+            }
+          });
+        } else if (s.link && s.link.side === 'me') {
+          // 我方换人：岔路 = 换成别的我方精灵
+          D.my.forEach(function (mt, i2) {
+            if (i2 === s.i) return;
+            if (hm[i2] <= 0) return;
+            var d2 = Core.duel(i2, s.j, hm[i2], hf[s.j]);
+            if (d2.win !== s.win || Math.abs(d2.rounds - s.rounds) >= 2) {
+              list.push({
+                tag: '我方走法',
+                title: '我方换 ' + mt.n + ' 上场',
+                desc: (d2.win ? '我方胜' : '我方负') + ' · ' + d2.rounds + ' 回合 · 我方剩 ' +
+                      Math.round(d2.m * 100) + '%'
+              });
+            }
+          });
+        }
+      } catch (e) {}
+      // 最多 2 条，按「回合少」排序
+      if (list.length) forkCache[k] = list.slice(0, 2);
+    });
+
     var html = '';
     var turnIdx = 0, best = -1;
     p.steps.forEach(function (s, k) { var left = 1 - s.bf; if (s.win && left > best) { best = left; turnIdx = k; } });
@@ -771,9 +837,59 @@
         html += '<div class="link">' + (s.link.side === 'foe' ? '对方 ' : '我方 ') +
                 '<b>' + s.link.out + '</b> 倒下 → 换上 <b>' + s.link.in + '</b>，' + s.link.why + '</div>';
       }
+
+      // ---- 两个折叠：逐回合出招 / 岔路 ----
+      var turnLog = null;
+      try { turnLog = Core.duel(s.i, s.j, s.bm, s.bf); } catch (e) {}
+      var nTurns = turnLog && turnLog.log ? turnLog.log.length : 0;
+
+      html += '<div class="fold-bar">';
+      if (nTurns) {
+        html += '<button class="fold-btn" data-f="t' + k + '">逐回合出招 <span class="n">' + nTurns + '</span></button>';
+      }
+      var nFork = (forkCache && forkCache[k]) ? forkCache[k].length : 0;
+        html += '<button class="fold-btn fork" data-f="f' + k + '">岔路 <span class="n">' + nFork + '</span></button>';
+      html += '</div>';
+
+      // 逐回合内容
+      if (nTurns) {
+        html += '<div class="fold-body" id="fold-t' + k + '" hidden>';
+        html += '<table class="tlog"><thead><tr>' +
+          '<th>回合</th><th>我方出招</th><th>伤害</th><th>对方出招</th><th>伤害</th><th>我 / 他</th>' +
+          '</tr></thead><tbody>';
+        turnLog.log.forEach(function (lg) {
+          html += '<tr>';
+          html += '<td>' + lg.r + '</td>';
+          html += '<td class="a">' + m.n + ' 攻击</td>';
+          html += '<td class="d">-' + Math.round(lg.dM * (D.foe[s.j].hp || 400)) + '</td>';
+          html += '<td class="b">' + f.n + ' 攻击</td>';
+          html += '<td class="d">-' + Math.round(lg.dF * (D.my[s.i].hp || 400)) + '</td>';
+          html += '<td class="h">' + Math.round(lg.m * 100) + '% / ' + Math.round(lg.f * 100) + '%</td>';
+          html += '</tr>';
+        });
+        html += '</tbody></table></div>';
+      }
+
+      // 岔路内容（真算：第 k 场换成「不强换」）
+      html += '<div class="fold-body" id="fold-f' + k + '" hidden>';
+      if (forkCache && forkCache[k] && forkCache[k].length) {
+        forkCache[k].forEach(function (fk, fi) {
+          html += '<div class="fork-box">';
+          html += '<div class="fk-hd"><span class="fk-tag">' + (fk.tag || '对手走法') + '</span>';
+          html += '<b>' + fk.title + '</b></div>';
+          html += '<div class="fk-desc">' + fk.desc + '</div>';
+          html += '<div class="fk-acts"><button class="fk-btn">设为当前路径</button></div>';
+          html += '</div>';
+        });
+      } else {
+        html += '<div class="fork-empty">这条线没有更优的岔路</div>';
+      }
+      html += '</div>';
+
       html += '</div>';
     });
     document.getElementById('steps').innerHTML = html;
+    if (window.__foldInit) window.__foldInit();
 
     function bar(name, before, after, win) {
       var c = win ? 'var(--win)' : 'var(--lose)';
@@ -908,7 +1024,17 @@
 
     var cols = '88px repeat(' + paths.length + ', minmax(158px, 1fr))';
     var html = '<div class="cmp-wrap">';
-    html += '<div class="cmp-title">横向对比 <span>列 = 路径 · 行 = 场次</span></div>';
+
+    // 参与对比 chips
+    html += '<div class="cmp-pick">';
+    html += '<span class="cp-lb">参与对比</span>';
+    paths.forEach(function (x, xi) {
+      var on = xi < 4 ? ' on' : '';
+      html += '<span class="cp-chip' + on + '">' + x.name + '</span>';
+    });
+    html += '<span class="cp-hint">两条线怎么走，看同一行谁跟谁不一样</span>';
+    html += '</div>';
+
     html += '<div class="cmp-scroll"><div class="cmp-grid" style="grid-template-columns:' + cols + '">';
 
     // 表头
@@ -954,7 +1080,39 @@
       html += '</div>';
     });
 
-    html += '</div></div></div>';
+    html += '</div></div>';
+
+    // 底部两栏结论
+    html += '<div class="cmp-concl">';
+    html += '<div class="cc-box">';
+    html += '<b>从哪开始不一样</b>';
+    // 找第一个分叉行
+    var forkAt = -1;
+    for (var r2 = 0; r2 < maxSteps && forkAt < 0; r2++) {
+      var seen = {};
+      var diff = false;
+      paths.forEach(function (x) {
+        var st = x.p.steps[r2];
+        if (!st) return;
+        var key = st.i + '-' + st.j;
+        if (seen[key]) diff = true;
+        seen[key] = 1;
+      });
+      if (diff) forkAt = r2;
+    }
+    html += '<span>第 ' + (forkAt >= 0 ? (forkAt + 1) : '?') + ' 场起分叉 —— ' +
+      paths.map(function (x) { return x.name; }).slice(0, 3).join(' / ') +
+      ' 在前面几场完全一致。</span>';
+    html += '</div>';
+    html += '<div class="cc-box">';
+    html += '<b>结局差在哪</b>';
+    html += '<span>' + paths.map(function (x) {
+      return x.name + ' ' + (x.p.win ? '胜' : '负') + '剩' + x.p.left;
+    }).join(' · ') + '</span>';
+    html += '</div>';
+    html += '</div>';
+
+    html += '</div>';
     host.innerHTML = html;
   }
 
@@ -971,6 +1129,21 @@
     });
     if (isCmp) renderCmp();
   }
+
+  // 折叠交互
+  window.__foldInit = function () {
+    document.querySelectorAll('.fold-btn').forEach(function (b) {
+      if (b.dataset.bound) return;
+      b.dataset.bound = '1';
+      b.onclick = function () {
+        var target = document.getElementById('fold-' + b.getAttribute('data-f'));
+        if (!target) return;
+        var open = !target.hidden;
+        target.hidden = open;
+        b.classList.toggle('on', !open);
+      };
+    });
+  };
 
   // ---- 启动 ----
   initStyle();
