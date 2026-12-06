@@ -150,6 +150,26 @@
 .rp-out .ln { font: 12px ui-monospace, monospace; color: var(--mu); line-height: 1.9; }
 .rp-out .ln.dim { color: var(--di); font-size: 11px; }
 
+
+/* 对位矩阵 */
+.mx-wrap { background: var(--p); border: 1px solid var(--ln); border-radius: 12px; padding: 14px 16px; }
+.mx-title { font-size: 13px; font-weight: 700; margin-bottom: 10px; }
+.mx-title span { font-size: 11px; font-weight: 400; color: var(--di); margin-left: 8px; }
+.mx { width: 100%; border-collapse: collapse; font-size: 11px; }
+.mx th, .mx td { border: 1px solid var(--ln); padding: 5px 6px; text-align: center; }
+.mx thead th { background: rgba(255,255,255,.03); font-weight: 600; color: var(--mu); }
+.mx th i { display: block; font-size: 9px; font-style: normal; color: var(--di); font-weight: 400; }
+.mx .corner { text-align: left; font-size: 10px; color: var(--di); }
+.mx .rowh { text-align: left; background: rgba(255,255,255,.02); font-weight: 600; }
+.mx td b { font-size: 12px; }
+.mx td.win  { background: rgba(47,191,113,.12); color: #7DDDA8; }
+.mx td.win b { color: #7DDDA8; }
+.mx td.lose { background: rgba(224,99,74,.10); color: #F0A08C; }
+.mx td.lose b { color: #F0A08C; }
+.mx td.even { background: rgba(232,162,58,.08); color: #E8C878; }
+.mx td.even b { color: #E8C878; }
+.mx td.na { color: var(--di); }
+
 </style>
 </head>
 <body data-page="route">
@@ -163,6 +183,8 @@
   <div class="sum" id="sum"></div>
   <div class="leadbar"><span class="lb">我方首发</span><div id="leadM" style="display:flex;gap:6px;flex-wrap:wrap"></div></div>
   <div class="leadbar"><span class="lb">对方首发</span><div id="leadF" style="display:flex;gap:6px;flex-wrap:wrap"></div></div>
+
+  <div id="matrixWrap" style="margin:16px 0"></div>
 
   <div class="route">
     <div class="steps" id="steps"></div>
@@ -186,6 +208,40 @@
   function initial(n){ return n ? n.slice(0,1) : '?'; }
   function pct(x){ return Math.max(0, Math.round(x * 100)); }
 
+
+  // 对位矩阵：6×6，每格「我几击 / 他几击」
+  function renderMatrix() {
+    var host = document.getElementById('matrixWrap');
+    if (!host) return;
+    var TT = D.T;
+    if (!TT || !TT.length) { host.innerHTML = ''; return; }
+
+    var html = '<div class="mx-wrap">';
+    html += '<div class="mx-title">对位矩阵 <span>每格：我几击 / 他几击 · 小的赢</span></div>';
+    html += '<table class="mx">';
+
+    // 表头（对方）
+    html += '<thead><tr><th class="corner">我方 \\ 对方</th>';
+    D.foe.forEach(function (f) {
+      html += '<th>' + f.n + '<i>' + (f.t || '') + '</i></th>';
+    });
+    html += '</tr></thead><tbody>';
+
+    D.my.forEach(function (m, i) {
+      html += '<tr><th class="rowh">' + m.n + '<i>' + (m.t || '') + '</i></th>';
+      D.foe.forEach(function (f, j) {
+        var pair = TT[i] && TT[i][j];
+        if (!pair) { html += '<td class="na">—</td>'; return; }
+        var my = pair[0], foe = pair[1];
+        var cls = my < foe ? 'win' : my > foe ? 'lose' : 'even';
+        html += '<td class="' + cls + '"><b>' + my + '</b>/' + foe + '</td>';
+      });
+      html += '</tr>';
+    });
+    html += '</tbody></table></div>';
+    host.innerHTML = html;
+  }
+
   function render() {
     D = Core.getData();   // 计算器数据可能已更新
     var p = Core.path(leadM, leadF);
@@ -193,6 +249,7 @@
     renderSum(p);
     renderSteps(p);
     renderSide(p);
+    renderMatrix();
   }
 
   function renderLeadButtons(p) {
@@ -281,15 +338,27 @@
         '<span class="res ' + (s.win ? 'w' : 'l') + '">' + (s.win ? '我方胜' : '我方负') + '</span>' +
       '</div>';
 
-      // 几击打死（来自对位表）
+      // 几击 + 每击伤害 + 血量（来自对位表 + hpM/hpF）
       var hitsTxt = '';
       try {
         var TT = D.T;
         if (TT && TT[s.i] && TT[s.i][s.j]) {
           var myHits = TT[s.i][s.j][0];
           var foeHits = TT[s.i][s.j][1];
-          hitsTxt = '<span style="font-size:10px;color:var(--mu);margin-left:8px">' +
-            '我 ' + myHits + ' 击 · 他 ' + foeHits + ' 击</span>';
+          var myHp = (D.hpM && D.hpM[s.i]) ? D.hpM[s.i] : null;
+          var foeHp = (D.hpF && D.hpF[s.j]) ? D.hpF[s.j] : null;
+          var myDmg = (myHp && myHits) ? Math.round(foeHp ? (D.hpF[s.j] / myHits) : 0) : null;
+          var foeDmg = (foeHp && foeHits) ? Math.round(myHp ? (D.hpM[s.i] / foeHits) : 0) : null;
+
+          // 实际每击伤害 = 对方血量 / 我方击数
+          var dmgToFoe = (foeHp && myHits) ? Math.round(foeHp / myHits) : null;
+          var dmgToMe = (myHp && foeHits) ? Math.round(myHp / foeHits) : null;
+
+          var parts = [];
+          parts.push('我 ' + myHits + ' 击' + (dmgToFoe ? '（每击 -' + dmgToFoe + '）' : ''));
+          parts.push('他 ' + foeHits + ' 击' + (dmgToMe ? '（每击 -' + dmgToMe + '）' : ''));
+          if (myHp && foeHp) parts.push('血量 ' + myHp + ' vs ' + foeHp);
+          hitsTxt = '<span style="font-size:10px;color:var(--mu);margin-left:8px">' + parts.join(' · ') + '</span>';
         }
       } catch (e) {}
 
