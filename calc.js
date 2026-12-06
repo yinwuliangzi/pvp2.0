@@ -10439,7 +10439,18 @@
         return pack;
       } catch (e) { try { console.warn('[wbPack]', e); } catch (er) {} return null; }
     }
-    window.__buildFoePack = buildFoePack;   // 调试用
+    window.__buildFoePack = buildFoePack;
+    // 给装配台用的计算接口
+    window.__wbApi = {
+      hitDamage: function (side, sk, atk, def) { return hitDamage(side, sk, atk, def, -1, false); },
+      costOf: function (side, sk) { return costOf(side, sk); },
+      speed: function (side) { return speedWithMarks(side); },
+      skillByName: function (n) { return skillByName(n); },
+      sideStats: function (side) { return sideStats(side); },
+      sidePet: function (side) { return sidePet(side); },
+      foeOptions: function () { return foeOptions(); },
+      state: function () { return state; },
+    };
     btn.addEventListener("click", function (e) {
       var pk = buildFoePack();
       if (pk) { try { localStorage.setItem("luoke.wb.foe", JSON.stringify(pk)); } catch (er) {} }

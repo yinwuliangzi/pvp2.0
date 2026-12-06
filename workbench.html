@@ -2276,6 +2276,18 @@ pre.code {
   border: 1px solid rgba(74,158,255,.25);
 }
 .bx-path-skill.other { color: var(--fg3); background: rgba(255,255,255,.04); border-color: var(--line); }
+
+.bx-path-dmg {
+  font: 600 10px var(--mono);
+  color: #e88a7d;
+  padding: 1px 6px; border-radius: 3px;
+  background: rgba(240,106,90,.1);
+}
+.bx-path-sum {
+  margin-top: 6px; padding-top: 6px;
+  border-top: 1px dashed var(--line);
+}
+.bx-path-sumt { font: 600 10.5px var(--mono); color: #e88a7d; }
 </style>
 </head>
 <body>
@@ -10234,26 +10246,63 @@ function bxPathsPanel() {
     hd2.append(el('span', 'bx-path-roles', pathTitle(g.steps)));
     row.append(hd2);
 
-    // 每个阶段一行：回合段 + 策略 + 对手实际出的招
+    // 每个阶段一行：回合段 + 策略 + 对手实际出的招 + 这段能打多少
     const foeMoves = (typeof bSlotSkills === 'function') ? bSlotSkills(true) : [];
+    const fpk = S.foePack || null;
     const steps = el('div', 'bx-path-steps');
+    let totalDmg = 0;
+    let totalTurns = 0;
     g.steps.forEach(s => {
       const line = el('div', 'bx-path-step');
+      const from = s.from ?? 0, to = s.to ?? 0;
+      const span = Math.max(1, to - from + 1);
       line.append(el('span', 'bx-path-turn', (s.from ?? '?') + '-' + (s.to ?? '?') + ' 回合'));
       line.append(el('span', 'bx-path-act', (s.tag || '') + ' ' + s.name));
 
       // act → 技能槽 → 对手的招
       const slot = (typeof ACT_SLOT !== 'undefined' && ACT_SLOT[s.act]) || 0;
+      let dmg = 0;
       if (slot && foeMoves[slot - 1]) {
         line.append(el('span', 'bx-path-skill', '→ ' + foeMoves[slot - 1]));
+        // 从 foePack 找这招的伤害
+        if (fpk && Array.isArray(fpk.skills)) {
+          const hit = fpk.skills.find(x => x.name === foeMoves[slot - 1]);
+          if (hit && hit.dmg > 0) dmg = hit.dmg;
+        }
       } else if (s.act === 'charge') {
-        line.append(el('span', 'bx-path-skill other', '→ 聚能'));
+        line.append(el('span', 'bx-path-skill other', '→ 聚能（不攻击）'));
       } else if (s.act === 'switch') {
-        line.append(el('span', 'bx-path-skill other', '→ 换人'));
+        line.append(el('span', 'bx-path-skill other', '→ 换人（不攻击）'));
+      }
+
+      // 这一段累计伤害（有伤害就算，按回合数，上限 5 回合）
+      if (dmg > 0) {
+        const turns = Math.min(span, 5);
+        const segDmg = dmg * turns;
+        totalDmg += segDmg;
+        totalTurns += turns;
+        line.append(el('span', 'bx-path-dmg', '约 -' + segDmg));
       }
       steps.append(line);
     });
     row.append(steps);
+
+    // 整条路径的威胁总结：按平均每回合伤害，算你第几回合会死
+    if (totalDmg > 0 && totalTurns > 0 && fpk && fpk.me) {
+      const myHp = Number(fpk.me.hp) || 0;
+      const perTurn = totalDmg / totalTurns;
+      const sum = el('div', 'bx-path-sum');
+      if (myHp > 0 && perTurn > 0) {
+        const death = Math.ceil(myHp / perTurn);
+        const danger = death <= 10;
+        sum.append(el('span', 'bx-path-sumt' + (danger ? ' danger' : ''),
+          '⚠ 按这条路径，你大约第 ' + death + ' 回合被打死' +
+          '（每回合约 -' + Math.round(perTurn) + '，你 ' + myHp + ' 血）'));
+      } else {
+        sum.append(el('span', 'bx-path-sumt', '整条路径约 -' + Math.round(totalDmg) + ' 血'));
+      }
+      row.append(sum);
+    }
 
     list.append(row);
   });
