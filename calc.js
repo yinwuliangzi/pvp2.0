@@ -2077,11 +2077,17 @@
     var lean = foeOptions();
     if (lean.length) {
       var leanTxt = lean.slice(0, 3).map(function (x) {
-        var nm = x.o.kind === "attack" ? "「" + x.o.name + "」" + x.o.dmg
-          : x.o.kind === "status" ? "「" + x.o.name + "」"
-          : x.o.name;
-        return nm + " " + Math.round(x.p * 100) + "%";
-      }).join(" ／ ");
+        var nm, dmg = "";
+        if (x.o.kind === "attack") {
+          nm = "「" + x.o.name + "」";
+          dmg = " −" + x.o.dmg;
+        } else if (x.o.kind === "status") {
+          nm = "「" + x.o.name + "」";
+        } else {
+          nm = x.o.name;
+        }
+        return nm + dmg + " · " + Math.round(x.p * 100) + "%";
+      }).join("　");
       rows.push("🔍 对手推测（按手牌+能量+血量打分）：" + leanTxt);
     }
 
