@@ -427,6 +427,17 @@
 .sl-d { color: #F0A08C; text-align: right; font-family: var(--mono); }
 .sl-h { color: var(--mu); text-align: right; font-family: var(--mono); }
 .sl-e { color: #7DDDA8; text-align: right; font-family: var(--mono); }
+
+.sl-row { grid-template-columns: 44px 1fr 54px 1fr 54px 96px; }
+.sl-head {
+  font-size: 9px; color: var(--di); letter-spacing: .06em;
+  border-bottom: 1px solid var(--ln);
+}
+.sl-head .sl-t, .sl-head .sl-n, .sl-head .sl-d, .sl-head .sl-h { color: var(--di); }
+.sn.a { color: #9fc4ff; }
+.sn.b { color: #f0a08c; }
+.sim-info .win { color: var(--win); }
+.sim-info .lose { color: var(--lose); }
 </style>
 </head>
 <body data-page="route">
@@ -458,8 +469,6 @@
 (function () {
   // 有计算器数据就换掉演示数据
   if (window.DuelData) window.DuelData.apply();
-  // 从计算器带来的对手技能（luoke.wb.foe）
-  window.__routePackReload = true;
   var Core = window.Core, D = Core.getData();
   var leadM = 0, leadF = 0;
 
@@ -615,71 +624,102 @@
   }
 
 
-  // 对手模拟演练：逐回合行动
-  // 对手模拟演练：逐回合行动
+  // 技能级逐回合模拟：双方各出招，算伤害、能量、血量
+  function pickSkill(skills, energy) {
+    if (!skills || !skills.length) return null;
+    var usable = skills.filter(function (s) { return (s.c || 0) <= energy; });
+    if (!usable.length) return null;
+    return usable[0]; // 已按威力降序
+  }
+
+  function simDuel(ai, aj) {
+    var A = D.my[ai], B = D.foe[aj];
+    if (!A || !B || !A.skills || !B.skills) return null;
+    var T = D.T && D.T[ai] && D.T[ai][aj];
+    if (!T) return null;
+
+    // 用 T 反推「最优技能」的每击伤害，其他技能按威力比例缩放
+    var bestA = A.skills[0], bestB = B.skills[0];
+    var dmgA0 = B.hp / Math.max(1, T[0]);   // 我打对方的每击（最优技能）
+    var dmgB0 = A.hp / Math.max(1, T[1]);   // 对方打我的每击
+    var scaleA = dmgA0 / Math.max(1, bestA.p);
+    var scaleB = dmgB0 / Math.max(1, bestB.p);
+
+    var ahp = A.hp, bhp = B.hp;
+    var aen = 5, ben = 5;
+    var log = [];
+
+    for (var t = 1; t <= 15 && ahp > 0 && bhp > 0; t++) {
+      var aS = pickSkill(A.skills, aen);
+      var bS = pickSkill(B.skills, ben);
+
+      var aDmg = 0, bDmg = 0;
+      if (aS) { aen -= (aS.c || 0); aDmg = Math.round(aS.p * scaleA); }
+      if (bS) { ben -= (bS.c || 0); bDmg = Math.round(bS.p * scaleB); }
+
+      // 双方同时出手
+      bhp = Math.max(0, bhp - aDmg);
+      ahp = Math.max(0, ahp - bDmg);
+      aen = Math.min(10, aen + 2);
+      ben = Math.min(10, ben + 2);
+
+      log.push({
+        t: t,
+        a: aS ? aS.n : '聚能', aDmg: aDmg,
+        b: bS ? bS.n : '聚能', bDmg: bDmg,
+        ahp: ahp, bhp: bhp,
+        aen: aen, ben: ben
+      });
+      if (ahp <= 0 || bhp <= 0) break;
+    }
+    return { A: A, B: B, log: log, ahp: ahp, bhp: bhp };
+  }
+
   function renderSim() {
     var host = document.getElementById('simWrap');
     if (!host) return;
 
-    var pk = null;
-    try { pk = JSON.parse(localStorage.getItem('luoke.wb.foe') || 'null'); } catch (e) {}
-    if (!pk || !Array.isArray(pk.skills) || !pk.skills.length) {
-      host.innerHTML = '<div class="sim-wrap"><div class="sim-hd"><span class="t">对手模拟演练</span></div>' +
-        '<div class="sim-empty">要逐回合模拟，请从计算器点「装配台」跳过来（会带上对手的技能伤害）。</div></div>';
+    var sim = null;
+    try { sim = simDuel(leadM, leadF); } catch (e) {}
+
+    if (!sim) {
+      host.innerHTML = '<div class="sim-wrap"><div class="sim-hd"><span class="t">技能级模拟</span></div>' +
+        '<div class="sim-empty">需要计算器的阵容数据（含每只的技能）。先在计算器里配好，再刷新。</div></div>';
       return;
     }
 
-    var myHpMax = Number(pk.me && pk.me.hp) || 0;
-    var myHp = myHpMax;
-    var foeEnergy = Number(pk.foe && pk.foe.energy) || 0;
-    var skills = pk.skills.filter(function (s) { return !s.missing; });
-    var log = [];
-
-    for (var turn = 1; turn <= 20 && myHp > 0; turn++) {
-      var atk = skills.filter(function (s) { return !s.status && s.dmg > 0; })
-                      .sort(function (a, b) { return b.dmg - a.dmg; });
-      var top = atk[0];
-      var usable = atk.filter(function (s) { return (s.cost || 0) <= foeEnergy; });
-      var act;
-
-      if (top && (top.cost || 0) > foeEnergy && (top.cost || 0) <= foeEnergy + 2) {
-        foeEnergy = Math.min(10, foeEnergy + 2);
-        act = { name: '聚能（攒大招）', dmg: 0, type: 'charge' };
-      } else if (usable.length) {
-        act = { name: usable[0].name, dmg: usable[0].dmg, cost: usable[0].cost, type: 'attack' };
-        foeEnergy -= act.cost;
-      } else {
-        foeEnergy = Math.min(10, foeEnergy + 2);
-        act = { name: '聚能（能量不足）', dmg: 0, type: 'charge' };
-      }
-
-      foeEnergy = Math.min(10, foeEnergy + 2);
-      myHp = Math.max(0, myHp - act.dmg);
-      log.push({ turn: turn, name: act.name, dmg: act.dmg, type: act.type, hp: myHp, energy: foeEnergy });
-    }
+    var win = sim.bhp <= 0 && sim.ahp > 0;
 
     var html = '<div class="sim-wrap">';
     html += '<div class="sim-hd">';
-    html += '<span class="t">对手模拟演练</span>';
-    html += '<span class="s">逐回合推演 · 他会先攒能量再出大</span>';
+    html += '<span class="t">技能级模拟</span>';
+    html += '<span class="s">双方逐回合出招 · 同时结算</span>';
     html += '</div>';
+
     html += '<div class="sim-info">';
-    html += '对手：' + ((pk.foe && pk.foe.name) || '?') + ' · 你 ' + myHpMax + ' 血';
-    if (myHp <= 0) {
-      html += ' · <b class="die">第 ' + log.length + ' 回合被打死</b>';
-    } else {
-      html += ' · 撑过 20 回合，剩 ' + myHp + ' 血';
-    }
+    html += sim.A.n + ' ' + Math.round(sim.A.hp) + ' 血  vs  ' + sim.B.n + ' ' + Math.round(sim.B.hp) + ' 血';
+    html += ' · <b class="' + (win ? 'win' : 'lose') + '">' + (win ? '我方胜' : '我方负') + '</b>';
+    html += ' · 共 ' + sim.log.length + ' 回合';
     html += '</div>';
 
     html += '<div class="sim-log">';
-    log.forEach(function (r) {
-      html += '<div class="sl-row' + (r.hp <= 0 ? ' dead' : '') + '">';
-      html += '<span class="sl-t">第 ' + r.turn + ' 回</span>';
-      html += '<span class="sl-n ' + (r.type === 'charge' ? 'charge' : '') + '">' + r.name + '</span>';
-      html += '<span class="sl-d">' + (r.dmg ? '-' + r.dmg : '—') + '</span>';
-      html += '<span class="sl-h">你 ' + r.hp + '</span>';
-      html += '<span class="sl-e">他 ' + r.energy + ' 能量</span>';
+    html += '<div class="sl-row sl-head">';
+    html += '<span class="sl-t">回合</span>';
+    html += '<span class="sl-n">我方出招</span>';
+    html += '<span class="sl-d">伤害</span>';
+    html += '<span class="sl-n">对方出招</span>';
+    html += '<span class="sl-d">伤害</span>';
+    html += '<span class="sl-h">血量</span>';
+    html += '</div>';
+
+    sim.log.forEach(function (r) {
+      html += '<div class="sl-row' + (r.ahp <= 0 || r.bhp <= 0 ? ' dead' : '') + '">';
+      html += '<span class="sl-t">' + r.t + '</span>';
+      html += '<span class="sn a">' + r.a + '</span>';
+      html += '<span class="sl-d">' + (r.aDmg ? '-' + r.aDmg : '—') + '</span>';
+      html += '<span class="sn b">' + r.b + '</span>';
+      html += '<span class="sl-d">' + (r.bDmg ? '-' + r.bDmg : '—') + '</span>';
+      html += '<span class="sl-h">' + r.ahp + ' / ' + r.bhp + '</span>';
       html += '</div>';
     });
     html += '</div></div>';
@@ -687,6 +727,154 @@
     host.innerHTML = html;
   }
 
+  function renderSteps(p) {
+    var html = '';
+    var turnIdx = 0, best = -1;
+    p.steps.forEach(function (s, k) { var left = 1 - s.bf; if (s.win && left > best) { best = left; turnIdx = k; } });
+
+    p.steps.forEach(function (s, k) {
+      var m = D.my[s.i], f = D.foe[s.j];
+      var phase = '';
+      if (k === 0) phase = '开局 · 首发对位，决定节奏';
+      else if (k === 1) phase = '中盘 · 换人与消耗，决定谁先被打穿';
+      else if (k === p.steps.length - 1) phase = '收尾 · 算斩杀线收尾';
+      if (phase) html += '<div class="phase">' + phase + '</div>';
+
+      var isTurn = k === turnIdx;
+      html += '<div class="step ' + (s.win ? 'win' : 'lose') + (isTurn ? ' turn' : '') + '">';
+      html += '<div class="top">' +
+        '<span class="idx">' + (k + 1) + '</span>' +
+        '<span class="who">' + m.n + '</span><span class="tp">' + m.t + '</span>' +
+        '<span class="mid">' + (s.fast ? '我方先手 · ' : '对方先手 · ') + s.rounds + ' 回合</span>' +
+        (isTurn ? '<span class="badge-turn">转折点 · 险胜</span>' : '') +
+        '<span class="res ' + (s.win ? 'w' : 'l') + '">' + (s.win ? '我方胜' : '我方负') + '</span>' +
+      '</div>';
+
+      html += '<div style="display:flex;align-items:center;gap:8px;margin-top:5px">';
+      html += bar(m.n, s.bm, s.am, s.win);
+      html += '<span style="font-size:10px;color:var(--di)">—</span>';
+      html += bar(f.n, s.bf, s.af, !s.win);
+      html += '</div>';
+
+      // 几击 + 建议
+      var hitsTxt = '';
+      try {
+        var TT = D.T;
+        if (TT && TT[s.i] && TT[s.i][s.j]) {
+          var myHits = TT[s.i][s.j][0];
+          var foeHits = TT[s.i][s.j][1];
+          var adv = '', advCls = '';
+          if (s.win) {
+            if (myHits < foeHits) { adv = '稳赢 · 直接打'; advCls = 'good'; }
+            else { adv = '险胜 · 打完就换'; advCls = 'ok'; }
+          } else {
+            if (s.bm < 0.6) { adv = '血不够 · 别送，早换'; advCls = 'bad'; }
+            else if (myHits >= foeHits + 2) { adv = '打不过 · 该换人'; advCls = 'bad'; }
+            else { adv = '五五开 · 拼先手'; advCls = 'ok'; }
+          }
+          hitsTxt = '<div style="display:flex;align-items:center;gap:8px;margin-top:5px;padding-left:2px">' +
+            '<span style="font-size:10px;color:var(--mu)">我 ' + myHits + ' 击 · 他 ' + foeHits + ' 击</span>' +
+            '<span class="adv ' + advCls + '">' + adv + '</span>' +
+          '</div>';
+        }
+      } catch (e) {}
+      html += hitsTxt;
+
+      if (s.link) {
+        html += '<div class="link">' + (s.link.side === 'foe' ? '对方 ' : '我方 ') +
+                '<b>' + s.link.out + '</b> 倒下 → 换上 <b>' + s.link.in + '</b>，' + s.link.why + '</div>';
+      }
+      html += '</div>';
+    });
+    document.getElementById('steps').innerHTML = html;
+
+    function bar(name, before, after, win) {
+      var c = win ? 'var(--win)' : 'var(--lose)';
+      return '<div style="flex:1;min-width:0">' +
+        '<div style="display:flex;justify-content:space-between;font-size:10px;color:var(--mu)">' +
+          '<span>' + name + '</span><span>' + pct(before) + '% → ' + pct(after) + '%</span></div>' +
+        '<div class="hpb" style="margin-top:3px"><div class="bar"><i style="width:' + pct(before) + '%;background:' + c + '"></i></div></div>' +
+      '</div>';
+    }
+  }
+
+  function render() {
+    D = Core.getData();   // 计算器数据可能已更新
+    var p = Core.path(leadM, leadF);
+    renderLeadButtons(p);
+    renderSum(p);
+    renderSteps(p);
+    renderSide(p);
+    renderSim();
+
+  }
+
+  function renderLeadButtons(p) {
+    var rep = Core.leadReport(undefined);
+    var htmlM = '';
+    D.my.forEach(function (m, k) {
+      var o = rep.byLead[k];
+      var on = k === leadM ? ' on' : '';
+      htmlM += '<button class="lb-btn' + on + '" data-k="' + k + '">' +
+               '<span class="n">' + m.n + '</span>' +
+               '<span class="s">' + o.wins + '/' + o.total + ' 胜</span></button>';
+    });
+    var box = document.getElementById('leadM');
+    box.innerHTML = htmlM;
+    Array.prototype.forEach.call(box.querySelectorAll('.lb-btn'), function (b) {
+      b.addEventListener('click', function () { leadM = Number(b.getAttribute('data-k')); render(); });
+    });
+
+    // 对方首发：标注对当前我方首发的胜负
+    var htmlF = '';
+    D.foe.forEach(function (f, k) {
+      var q = Core.path(leadM, k);
+      var on = k === leadF ? ' on' : '';
+      htmlF += '<button class="lb-btn' + on + '" data-k="' + k + '">' +
+               '<span class="n">' + f.n + '</span>' +
+               '<span class="s">' + (q.win ? '我方胜' : '我方负') + '</span></button>';
+    });
+    var boxF = document.getElementById('leadF');
+    boxF.innerHTML = htmlF;
+    Array.prototype.forEach.call(boxF.querySelectorAll('.lb-btn'), function (b) {
+      b.addEventListener('click', function () { leadF = Number(b.getAttribute('data-k')); render(); });
+    });
+  }
+
+  function renderSum(p) {
+    var steps = p.steps;
+    var aliveM = p.hm.filter(function (h) { return h > Core.EPS; }).length;
+    var aliveF = p.hf.filter(function (h) { return h > Core.EPS; }).length;
+    var rep = Core.leadReport(undefined);
+    var bestLead = rep.best.L;
+
+    // 转折点：对方剩余血量最少的一战
+    var turnIdx = 0, best = -1;
+    steps.forEach(function (s, k) {
+      var left = 1 - s.bf;
+      if (s.win && left > best) { best = left; turnIdx = k; }
+    });
+
+    var html = '';
+    html += card('这条路径的结局', p.win ? '胜 · 我方剩 ' + aliveM + ' 只' : '负 · 对方剩 ' + aliveF + ' 只',
+                 '该首发下 ' + D.foe.length + ' 种对方开局：胜 ' + rep.byLead[leadM].wins + ' / ' + rep.byLead[leadM].total);
+    html += card('推荐首发', D.my[bestLead].n, '对方怎么开局都能赢');
+    html += card('核心威胁', D.foe[leadF].n, '由 ' + D.my[leadM].n + ' 处理');
+    var ts = steps[turnIdx];
+    html += card('转折点', '第 ' + (turnIdx + 1) + ' 战', ts
+      ? D.my[ts.i].n + ' vs ' + D.foe[ts.j].n + '：赢家仅剩 ' + pct(ts.am) + '%'
+      : '—');
+    document.getElementById('sum').innerHTML = html;
+
+    function card(k, v, d) {
+      return '<div class="c"><div class="k">' + k + '</div><div class="v">' + v + '</div>' +
+             '<div class="d">' + d + '</div></div>';
+    }
+  }
+
+
+  // 对手模拟演练：逐回合行动
+  // 对手模拟演练：逐回合行动
   function renderSteps(p) {
     var html = '';
     var turnIdx = 0, best = -1;

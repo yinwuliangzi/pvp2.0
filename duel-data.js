@@ -36,6 +36,10 @@
     var d = load();
     if (!d) return null;
     var base = window.Core.getData();
+    // 保留每只精灵的血量和技能（技能级模拟要用）
+    d.my = d.my.map(function (x) { return { n: x.n, t: x.t, spd: x.spd, hp: x.hp, skills: x.skills }; });
+    d.foe = d.foe.map(function (x) { return { n: x.n, t: x.t, spd: x.spd, hp: x.hp, skills: x.skills }; });
+
     window.Core.setData({
       my: d.my,
       foe: d.foe,

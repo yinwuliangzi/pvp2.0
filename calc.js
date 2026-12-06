@@ -10112,7 +10112,20 @@
       });
 
       var clean = function (arr) {
-        return arr.map(function (x) { return { n: x.n, t: x.t, spd: x.spd }; });
+        return arr.map(function (x) {
+          var sk = (x._mv || []).map(function (s) {
+            return {
+              n: s.n,
+              p: Number(s.p) || 0,
+              e: s.e || '',
+              t: s.t || '',
+              c: Number(s.c) || 0,
+            };
+          }).filter(function (s) { return s.p > 0; })
+            .sort(function (a, b) { return b.p - a.p; })
+            .slice(0, 4);
+          return { n: x.n, t: x.t, spd: x.spd, hp: Number(x._st.hp) || 0, skills: sk };
+        });
       };
       return {
         ok: true,
