@@ -2432,6 +2432,69 @@ pre.code {
 .pb-stylerow .cond { color: var(--mu, #8A8F98); flex: 1; }
 .pb-stylerow .act { color: #7DDDA8; flex: none; }
 .pb-stylerow .note { color: var(--di, #5C636F); font-size: 9.5px; }
+
+
+/* ---- 最佳脚本（可折叠） ---- */
+.bx-best {
+  margin: 10px 0 0; border-radius: 11px;
+  background: rgba(77,107,254,.05);
+  border: 1px solid rgba(77,107,254,.2);
+  overflow: hidden;
+}
+.bx-best-hd {
+  display: flex; align-items: center; gap: 9px;
+  padding: 9px 13px; cursor: pointer;
+  user-select: none;
+}
+.bx-best-hd:hover { background: rgba(255,255,255,.02); }
+.bx-best-caret { font-size: 10px; color: var(--di, #5C636F); width: 12px; }
+.bx-best-t { font-size: 12.5px; font-weight: 700; color: #C3CDFF; }
+.bx-best-s { font-size: 10px; color: var(--di, #5C636F); }
+.bx-best-warn {
+  margin-left: auto; font-size: 10px; padding: 1px 8px; border-radius: 4px;
+  background: rgba(224,99,74,.16); color: #F0A08C;
+}
+
+.bx-best-body { padding: 2px 13px 10px; }
+.bx-best-empty { font-size: 11px; color: var(--di, #5C636F); padding: 8px 0; line-height: 1.7; }
+.bx-best-turn {
+  font-size: 10px; color: var(--di, #5C636F);
+  margin: 8px 0 4px; letter-spacing: .06em;
+}
+.bx-best-row {
+  display: flex; align-items: center; gap: 8px;
+  padding: 4px 8px; border-radius: 6px;
+  font-size: 10.5px; border-left: 2px solid transparent;
+}
+.bx-best-row:hover { background: rgba(255,255,255,.02); }
+.bx-best-row.warn { border-left-color: #E8A23A; background: rgba(232,162,58,.05); }
+.bx-best-row.bad  { border-left-color: #E0634A; background: rgba(224,99,74,.06); }
+.bx-best-idx {
+  font: 700 9px ui-monospace, monospace; color: var(--di, #5C636F);
+  min-width: 16px;
+}
+.bx-best-op {
+  font-family: ui-monospace, monospace; color: #9fc4ff; font-size: 10.5px;
+  min-width: 92px;
+}
+.bx-best-why { color: var(--mu, #8A8F98); flex: 1; }
+
+
+/* 场次+回合标记 */
+.bx-best-turn {
+  display: flex; align-items: baseline; gap: 10px;
+  font-size: 10px; color: var(--di, #5C636F);
+  margin: 9px 0 4px; letter-spacing: .04em;
+}
+.bx-bt-name { color: var(--mu, #8A8F98); font-weight: 600; }
+.bx-bt-range { color: var(--di, #5C636F); font-family: ui-monospace, monospace; }
+
+.bx-best-turn-no {
+  font: 700 9px ui-monospace, monospace;
+  color: #7fbaff; background: rgba(77,107,254,.12);
+  padding: 1px 5px; border-radius: 3px;
+  min-width: 26px; text-align: center;
+}
 </style>
 </head>
 <body>
@@ -11295,6 +11358,8 @@ function renderBoardPage() {
   seqBar.append(track);
   host.append(seqBar);
 
+  host.append(bxBestPanel());
+
   const code = el('pre', 'bx-code');
   code.id = 'bxCodePanel';
   host.append(code);
@@ -11398,6 +11463,115 @@ async function bxRunChain() {
   BX.busy = false;
   BX.runIdx = -1;
   renderBoardPage();
+}
+
+
+/* ---- 最佳脚本：按推演自动生成 + 可折叠 ---- */
+function bxBestPlan() {
+  const out = [];
+  try {
+    const Core = window.Core;
+    if (!Core) return out;
+    const D = Core.getData();
+    if (!D || !D.my || !D.foe) return out;
+
+    const p = Core.path(0, 0);
+    if (!p || !p.steps) return out;
+
+    let gTurn = 1;   // 全局回合号
+
+    p.steps.forEach(function (s, i) {
+      const myN = (D.my[s.i] && D.my[s.i].n) || '?';
+      const foeN = (D.foe[s.j] && D.foe[s.j].n) || '?';
+      const pair = D.T && D.T[s.i] && D.T[s.i][s.j];
+      const myHits = pair ? pair[0] : 0;
+      const foeHits = pair ? pair[1] : 0;
+      const rounds = s.rounds || 1;
+      const fromTurn = gTurn;
+      const toTurn = gTurn + rounds - 1;
+
+      if (s.win) {
+        // 每次 tap 对应一个回合
+        for (let k = 0; k < rounds; k++) {
+          out.push({
+            match: i + 1,
+            turn: fromTurn + k,
+            turnRange: fromTurn + '–' + toTurn,
+            matchFrom: fromTurn,
+            matchTo: toTurn,
+            act: 'tap', slot: 1,
+            label: 'tap skill_1',
+            why: myN + ' 打 ' + foeN + '（' + myHits + ' 击可杀）',
+            risk: s.bm < 0.35 ? 'warn' : '',
+          });
+        }
+      } else {
+        out.push({
+          match: i + 1,
+          turn: fromTurn,
+          turnRange: fromTurn + '–' + toTurn,
+          matchFrom: fromTurn,
+          matchTo: toTurn,
+          act: 'tap', slot: 4,
+          label: 'tap switch',
+          why: myN + ' 打 ' + foeN + ' 会被反杀（' + myHits + ' vs ' + foeHits + ' 击）',
+          risk: 'bad',
+        });
+      }
+      gTurn += rounds;
+    });
+  } catch (e) {}
+  return out;
+}
+
+function bxBestPanel() {
+  const wrap = el('div', 'bx-best');
+  const plan = bxBestPlan();
+
+  const hd = el('div', 'bx-best-hd');
+  const caret = el('span', 'bx-best-caret', '▾');
+  hd.append(caret);
+  hd.append(el('span', 'bx-best-t', '最佳脚本'));
+  const totalRounds = plan.length ? plan[plan.length - 1].turn : 0;
+  hd.append(el('span', 'bx-best-s', plan.length + ' 步 · ' + totalRounds + ' 回合 · 按当前推演自动生成'));
+  if (plan.length) {
+    const bad = plan.filter(x => x.risk === 'bad').length;
+    if (bad) hd.append(el('span', 'bx-best-warn', bad + ' 处风险'));
+  }
+  wrap.append(hd);
+
+  const body = el('div', 'bx-best-body');
+  if (!plan.length) {
+    body.append(el('div', 'bx-best-empty',
+      '推演数据不足。先在计算器配好双方阵容，再回到这里。'));
+  } else {
+    let lastMatch = -1;
+    plan.forEach(function (st, i) {
+      if (st.match !== lastMatch) {
+        lastMatch = st.match;
+        const h = el('div', 'bx-best-turn');
+        h.append(el('span', 'bx-bt-name', '第 ' + st.match + ' 场'));
+        h.append(el('span', 'bx-bt-range', '回合 ' + st.matchFrom + '–' + st.matchTo));
+        body.append(h);
+      }
+      const row = el('div', 'bx-best-row' + (st.risk ? ' ' + st.risk : ''));
+      row.append(el('span', 'bx-best-turn-no', 'T' + st.turn));
+      row.append(el('span', 'bx-best-op', st.label));
+      row.append(el('span', 'bx-best-why', st.why));
+      body.append(row);
+    });
+  }
+  wrap.append(body);
+
+  const collapsed = BX.bestCollapsed === true;
+  if (collapsed) { body.style.display = 'none'; caret.textContent = '▸'; }
+  hd.onclick = function () {
+    BX.bestCollapsed = !BX.bestCollapsed;
+    body.style.display = BX.bestCollapsed ? 'none' : '';
+    caret.textContent = BX.bestCollapsed ? '▸' : '▾';
+  };
+
+  return wrap;
 }
 
 function bxShowCode(code) {
