@@ -2229,134 +2229,172 @@ pre.code {
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%;
 }
 
-/* ============ 手册页：对手路径（放大版） ============ */
-.pb-paths { padding: 4px 0 30px; }
+
+
+/* ============ 手册页：对手路径（对齐 route.html 视觉） ============ */
+.pb-paths { padding: 4px 0 40px; }
 .pb-paths .bx-paths { border-top: 0; }
 .pb-paths .bx-paths-body { padding: 0; }
-.pb-paths .bx-paths-sum {
-  padding: 10px 14px; margin-bottom: 16px; gap: 14px;
-  background: rgba(74,158,255,.08); border-radius: 8px;
-  border: 1px solid rgba(74,158,255,.2);
-}
-.pb-paths .bx-paths-k { font-size: 11px; }
-.pb-paths .bx-paths-v { font-size: 20px; }
-.pb-paths .bx-paths-list { gap: 10px; }
-
-.pb-paths .bx-path {
-  padding: 10px 14px; border-radius: 8px;
-  background: var(--bg2); border: 1px solid var(--line);
-  border-left: 3px solid rgba(74,158,255,.4);
-}
-.pb-paths .bx-path-hd { gap: 10px; margin-bottom: 8px; }
-.pb-paths .bx-path-idx {
-  font-size: 10px; padding: 1px 7px; border-radius: 4px;
-  background: rgba(74,158,255,.15); color: var(--acc);
-}
-.pb-paths .bx-path-roles { font-size: 13px; font-weight: 600; }
-
-.bx-path-steps { display: flex; flex-direction: column; gap: 4px; }
-.bx-path-step { display: flex; align-items: baseline; gap: 10px; }
-.bx-path-turn {
-  font: 10px var(--mono); color: var(--fg3);
-  flex: 0 0 78px; text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-.pb-paths .bx-path-act {
-  font-size: 11px; padding: 2px 8px; border-radius: 4px;
-  background: rgba(255,255,255,.05); color: var(--fg2);
-  border: 1px solid var(--line);
-}
 .pb-paths .bx-sh { display: none; }
 
-.bx-path-skill {
-  font: 600 10.5px var(--sans, system-ui);
-  color: #7fbaff;
-  padding: 1px 7px; border-radius: 4px;
-  background: rgba(74,158,255,.12);
-  border: 1px solid rgba(74,158,255,.25);
+/* 顶部统计：4 列卡片（同 route.html .sum） */
+.rt-sum {
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px;
+  margin-bottom: 16px;
 }
-.bx-path-skill.other { color: var(--fg3); background: rgba(255,255,255,.04); border-color: var(--line); }
+.rt-sum .c {
+  background: var(--bg2); border: 1px solid var(--line);
+  border-radius: 11px; padding: 11px 13px;
+}
+.rt-sum .k { font-size: 11px; color: var(--fg3); margin-bottom: 5px; }
+.rt-sum .v { font-size: 17px; font-weight: 800; color: var(--fg); }
+.rt-sum .d { font-size: 11px; color: var(--fg2); margin-top: 3px; }
 
-.bx-path-dmg {
-  font: 600 10px var(--mono);
-  color: #e88a7d;
-  padding: 1px 6px; border-radius: 3px;
-  background: rgba(240,106,90,.1);
-}
-.bx-path-sum {
-  margin-top: 6px; padding-top: 6px;
-  border-top: 1px dashed var(--line);
-}
-.bx-path-sumt { font: 600 10.5px var(--mono); color: #e88a7d; }
+/* 路径列表 */
+.rt-list { display: flex; flex-direction: column; gap: 8px; }
 
-/* 逐回合推演表 */
-.bx-path-simbtn {
-  margin-top: 8px;
-  font: 600 10px var(--sans, system-ui);
-  padding: 3px 12px; border-radius: 999px;
+/* 单条路径（同 route.html .step） */
+.rt-step {
+  background: var(--bg2); border: 1px solid var(--line);
+  border-radius: 11px; padding: 10px 14px;
+  border-left: 3px solid var(--line2);
+}
+.rt-step.early { border-left-color: #4a9eff; }
+.rt-step.late  { border-left-color: #e8a23a; }
+.rt-step.both  { border-left-color: #7ee2b8; }
+
+/* 卡片头 */
+.rt-top { display: flex; align-items: center; gap: 9px; }
+.rt-idx {
+  width: 20px; height: 20px; border-radius: 50%;
+  background: #232937; border: 1px solid var(--line);
+  display: grid; place-items: center;
+  font-size: 10px; color: var(--fg2); flex: 0 0 20px;
+}
+.rt-who { font-size: 13px; font-weight: 700; white-space: nowrap; }
+.rt-badge {
+  margin-left: auto; font-size: 10.5px; font-weight: 700;
+  padding: 1px 9px; border-radius: 5px;
+  background: rgba(74,158,255,.12); color: #8fb8ff;
+}
+
+/* 阶段行（同 .hpb 的排布） */
+.rt-rows { margin-top: 7px; display: flex; flex-direction: column; gap: 3px; }
+.rt-row { display: flex; align-items: center; gap: 8px; font-size: 11px; }
+.rt-row .rt-t {
+  min-width: 56px; color: var(--fg3); font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+.rt-row .rt-s {
+  flex: 1; color: var(--fg2); min-width: 0;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.rt-row .rt-a {
+  font-size: 10px; padding: 0 7px; border-radius: 4px;
   background: rgba(74,158,255,.1); color: #7fbaff;
-  border: 1px solid rgba(74,158,255,.3); cursor: pointer;
+  border: 1px solid rgba(74,158,255,.2);
+  cursor: help; flex: none;
 }
-.bx-path-simbtn:hover { background: rgba(74,158,255,.2); }
+.rt-row .rt-d {
+  min-width: 54px; text-align: right; color: #e88a7d;
+  font-family: var(--mono); font-variant-numeric: tabular-nums; flex: none;
+}
+.rt-row .rt-d.dim { color: var(--fg3); }
 
-.bx-sim-table {
-  margin-top: 8px; border-radius: 6px; overflow: hidden;
-  border: 1px solid var(--line);
-  font: 10.5px var(--mono);
+/* 操作按钮 */
+.rt-acts { margin-top: 8px; display: flex; gap: 6px; flex-wrap: wrap; }
+.rt-btn {
+  font: 600 10.5px var(--sans, system-ui);
+  padding: 3px 12px; border-radius: 7px;
+  background: #10141b; border: 1px solid var(--line);
+  color: var(--fg2); cursor: pointer;
 }
-.bx-sim-row {
-  display: grid;
-  grid-template-columns: 46px 1fr 62px 68px 58px;
-  gap: 8px; padding: 4px 10px;
-  border-bottom: 1px solid rgba(255,255,255,.03);
-  align-items: center;
+.rt-btn:hover { border-color: var(--line2); color: var(--fg); }
+.rt-btn.on { background: #1d2740; border-color: var(--acc); color: #c3cdff; }
+
+/* 推演输出 */
+.rt-out {
+  margin-top: 8px; padding: 9px 12px; border-radius: 8px;
+  background: rgba(232,162,58,.05);
+  border: 1px solid rgba(232,162,58,.18);
+  display: none;
 }
-.bx-sim-row:last-child { border-bottom: 0; }
-.bx-sim-head {
-  background: rgba(255,255,255,.05);
-  color: var(--fg3); font-weight: 700;
-  font-size: 9px; letter-spacing: .04em;
+.rt-out .ln { font: 11px var(--mono); color: var(--fg2); line-height: 1.8; }
+.rt-out .ln.dim { color: var(--fg3); font-size: 10px; }
+
+/* 对局推演表（同 .step 的排列） */
+.rt-sim { margin-top: 8px; }
+.rt-sim .hd {
+  display: grid; grid-template-columns: 44px 1fr 64px 56px;
+  gap: 8px; padding: 2px 4px 4px;
+  font-size: 9px; color: var(--fg3); letter-spacing: .08em;
 }
-.bx-sim-row.dead { background: rgba(240,106,90,.08); }
-.bx-sim-t { color: var(--fg3); }
-.bx-sim-a { color: var(--fg); }
-.bx-sim-d { color: #e88a7d; text-align: right; }
-.bx-sim-h { color: var(--fg2); text-align: right; }
-.bx-sim-e { color: #7ee2b8; text-align: right; }
-.bx-sim-dead {
-  margin-top: 6px; font: 600 10.5px var(--mono); color: #f06a5a;
+.rt-sim .r {
+  display: grid; grid-template-columns: 44px 1fr 64px 56px;
+  gap: 8px; padding: 4px; border-radius: 5px;
+  font-size: 10.5px; align-items: center;
+}
+.rt-sim .r:hover { background: rgba(255,255,255,.02); }
+.rt-sim .r .n { color: var(--fg3); font-family: var(--mono); }
+.rt-sim .r .p { color: var(--fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rt-sim .r .w { text-align: right; font-weight: 700; }
+.rt-sim .r .w.win { color: #7ddaa8; }
+.rt-sim .r .w.lose { color: #f0a08c; }
+.rt-sim .r .t { text-align: right; color: var(--fg2); font-family: var(--mono); }
+
+/* ===== 完全对齐 route.html 的排版 ===== */
+.rt-hd {
+  display: flex; align-items: baseline; gap: 10px;
+  margin: 4px 0 16px; flex-wrap: wrap;
+}
+.rt-hd h1 { font-size: 21px; margin: 0; font-weight: 800; color: var(--fg); }
+.rt-hd .sub { font-size: 12px; color: var(--fg2); }
+
+/* 阶段分隔（同 route.html .phase） */
+.rt-phase {
+  font-size: 11px; color: var(--fg3);
+  margin: 18px 0 8px; padding-left: 2px;
+  display: flex; align-items: center; gap: 8px;
+  letter-spacing: .02em;
+}
+.rt-phase::after {
+  content: ''; flex: 1; height: 1px;
+  background: linear-gradient(90deg, var(--line), transparent);
 }
 
-.bx-path-nofoe {
-  margin-top: 8px; font-size: 9.5px; color: var(--fg3);
-  line-height: 1.6; padding: 6px 8px;
-  background: rgba(255,255,255,.02); border-radius: 4px;
-}
+/* 卡片内部再宽松一点 */
+.rt-step { padding: 12px 16px; margin-bottom: 8px; }
+.rt-top { margin-bottom: 2px; }
+.rt-rows { margin-top: 9px; gap: 5px; }
+.rt-row { font-size: 11.5px; }
+.rt-row .rt-t { min-width: 64px; }
+.rt-acts { margin-top: 11px; }
 
-.bx-sim-detail {
-  padding: 2px 10px 6px; font: 9.5px var(--mono); color: var(--fg3);
-  border-bottom: 1px solid rgba(255,255,255,.03);
-}
-.bx-sim-link {
-  margin-top: 2px; font-size: 9px; color: var(--acc2, #7ee2b8);
-}
+/* 列表也宽松 */
+.rt-list { gap: 0; }
 
-.bx-path-duel { margin-top: 8px; }
-.bx-path-duelbtn {
-  font: 600 10px var(--sans, system-ui);
-  padding: 3px 12px; border-radius: 999px;
-  background: rgba(232,178,58,.12); color: #e8c878;
-  border: 1px solid rgba(232,178,58,.3); cursor: pointer;
+/* 威胁条（同 route.html .hpb） */
+.rt-hpb {
+  display: flex; align-items: center; gap: 8px;
+  margin-top: 10px; font-size: 10px; color: var(--fg3);
 }
-.bx-path-duelbtn:hover { background: rgba(232,178,58,.22); }
-.bx-path-duelout {
-  margin-top: 6px; padding: 8px 12px; border-radius: 6px;
-  background: rgba(232,178,58,.05);
-  border: 1px solid rgba(232,178,58,.18);
+.rt-hpb .k { flex: none; }
+.rt-hpb .bar {
+  flex: 1; height: 5px; border-radius: 99px;
+  background: #232937; overflow: hidden;
 }
-.bx-path-duelline { font: 11px var(--mono); color: var(--fg2); line-height: 1.7; }
-.bx-path-duelline.dim { color: var(--fg3); font-size: 10px; }
-.bx-path-duelerr { font-size: 10px; color: #f06a5a; }
+.rt-hpb .bar i { display: block; height: 100%; border-radius: 99px; }
+.rt-hpb .bar i.low { background: #e8a23a; }
+.rt-hpb .bar i.mid { background: #e0634a; }
+.rt-hpb .bar i.full { background: #b8452f; }
+.rt-hpb .v {
+  min-width: 96px; text-align: right; color: var(--fg2);
+  font-family: var(--mono); font-variant-numeric: tabular-nums;
+}
+.rt-dead {
+  margin-top: 6px; font: 600 11px var(--mono);
+  color: #f0a08c; padding-left: 2px;
+}
 </style>
 </head>
 <body>
@@ -10810,12 +10848,8 @@ function leadMatrix() {
 /** 对手路径枚举面板 */
 function bxPathsPanel() {
   const box = el('div', 'bx-paths');
-  const hd = el('div', 'bx-sh');
-  hd.append(el('span', '', '对手路径'));
   let info = null;
   try { info = enumerateFoePaths(); } catch (e) { info = null; }
-  hd.append(el('span', 'bx-n', info ? (info.combos + ' 条') : '—'));
-  box.append(hd);
 
   const body = el('div', 'bx-paths-body');
   if (!info || !info.groups.length) {
@@ -10824,153 +10858,189 @@ function bxPathsPanel() {
     return box;
   }
 
-  // 概况
-  const sum = el('div', 'bx-paths-sum');
-  sum.append(el('span', 'bx-paths-k', '路径总数'));
-  sum.append(el('span', 'bx-paths-v', String(info.total) + (info.capped ? '（截断演示）' : '')));
-  sum.append(el('span', 'bx-paths-k', '聚类'));
-  sum.append(el('span', 'bx-paths-v', String(info.groups.length) + ' 类'));
+  // 标题区（同 route.html 的 .hd）
+  const hd = el('div', 'rt-hd');
+  hd.append(el('h1', '', '对手路径'));
+  hd.append(el('span', 'sub', '枚举对手所有可能的打法组合 · 按角色序列聚类'));
+  body.append(hd);
+
+  // 顶部 4 列统计
+  const sum = el('div', 'rt-sum');
+  const stat = (k, v, d) => {
+    const c2 = el('div', 'c');
+    c2.append(el('div', 'k', k));
+    c2.append(el('div', 'v', v));
+    if (d) c2.append(el('div', 'd', d));
+    return c2;
+  };
+  // 先算一下最优首发（用第一条路径）
+  let bestLead = '—';
+  try {
+    const d = pathDuel(info.groups[0].steps);
+    if (d) bestLead = d.leadName;
+  } catch (e) {}
+
+  sum.append(stat('路径总数', String(info.total)));
+  sum.append(stat('聚类', String(info.groups.length) + ' 类'));
+  sum.append(stat('推荐首发', bestLead));
+  sum.append(stat('策略数', String(info.phases.length) + ' 个阶段'));
   body.append(sum);
 
-  // 分组列表
-  const list = el('div', 'bx-paths-list');
-  info.groups.slice(0, 10).forEach((g, i) => {
-    const row = el('div', 'bx-path');
+  // 路径列表
+  const list = el('div', 'rt-list');
+  info.groups.slice(0, 12).forEach((g, i) => {
+    const roles = g.steps.map(s => s.role);
+    const early = roles.slice(0, 2).filter(r => r === 'info').length >= 1;
+    const late = roles.slice(-2).filter(r => r === 'sweep').length >= 1;
+    const cls = early && late ? 'both' : early ? 'early' : late ? 'late' : '';
 
-    const hd2 = el('div', 'bx-path-hd');
-    hd2.append(el('span', 'bx-path-idx', String(i + 1)));
-    // 标题：打法特点（人话）
-    hd2.append(el('span', 'bx-path-roles', pathTitle(g.steps)));
-    row.append(hd2);
+    const card = el('div', 'rt-step ' + cls);
 
-    // 每个阶段一行：回合段 + 策略 + 对手实际出的招 + 这段能打多少
-    const foeMoves = (typeof bSlotSkills === 'function') ? bSlotSkills(true) : [];
+    // 头
+    const top = el('div', 'rt-top');
+    top.append(el('span', 'rt-idx', String(i + 1)));
+    top.append(el('span', 'rt-who', pathTitle(g.steps)));
+    top.append(el('span', 'rt-badge', g.count + ' 条'));
+    card.append(top);
+
+    // 阶段行
+    const rows = el('div', 'rt-rows');
     const fpk = S.foePack || null;
-    const steps = el('div', 'bx-path-steps');
     let totalDmg = 0;
-    let totalTurns = 0;
+    const ACT_CN = { attack: '攻击', charge: '聚能', counter: '应对', switch: '换人' };
+
     g.steps.forEach(s => {
-      const line = el('div', 'bx-path-step');
-      const from = s.from ?? 0, to = s.to ?? 0;
-      const span = Math.max(1, to - from + 1);
-      line.append(el('span', 'bx-path-turn', (s.from ?? '?') + '-' + (s.to ?? '?') + ' 回合'));
-      line.append(el('span', 'bx-path-act', (s.tag || '') + ' ' + s.name));
+      const row = el('div', 'rt-row');
+      row.append(el('span', 'rt-t', (s.from ?? '?') + '-' + (s.to ?? '?')));
+      row.append(el('span', 'rt-s', (s.tag || '') + ' ' + s.name));
 
-      // 策略只定义「动作类型」，具体用哪招要看当时的能量
-      const ACT_CN = { attack: '攻击', charge: '聚能', counter: '应对', switch: '换人' };
       const actCn = ACT_CN[s.act] || s.act || '?';
-      const skill = el('span', 'bx-path-skill' + (s.act === 'attack' ? '' : ' other'), '→ ' + actCn);
+      const aEl = el('span', 'rt-a', actCn);
 
-      // 攻击类：把能出的招都列出来（悬停看）
       let dmg = 0;
       if (s.act === 'attack' && fpk && Array.isArray(fpk.skills)) {
         const atk = fpk.skills.filter(x => !x.status && x.dmg > 0);
         if (atk.length) {
-          const names = atk.map(x => x.name + '(' + x.dmg + ')').join(' / ');
-          skill.title = '可出的招：' + names;
-          skill.textContent = '→ 攻击 · ' + (atk.length > 1 ? atk.length + ' 选 1' : atk[0].name);
-          // 段伤害用「能出的最强招」
+          aEl.title = '可出的招：' + atk.map(x => x.name + '(' + x.dmg + ')').join(' / ');
           dmg = Math.max.apply(null, atk.map(x => x.dmg || 0));
         }
       }
-      line.append(skill);
+      row.append(aEl);
 
-      // 这一段「最多」能打多少（假设每回合都出最强招，属于上界）
       if (dmg > 0) {
+        const span = Math.max(1, (s.to ?? 0) - (s.from ?? 0) + 1);
         const turns = Math.min(span, 5);
-        const segDmg = dmg * turns;
-        totalDmg += segDmg;
-        totalTurns += turns;
-        const dEl = el('span', 'bx-path-dmg', '最多 -' + segDmg);
-        dEl.title = '假设这段时间每回合都出最强的招' + dmg + '，实际会低';
-        line.append(dEl);
-      }
-      steps.append(line);
-    });
-    row.append(steps);
-
-    // 这条策略路径的对局推演（懒算，点了才算）
-    {
-      const duel = el('div', 'bx-path-duel');
-      const dbtn = el('button', 'bx-path-duelbtn', '⚔ 用这条打法推演对局');
-      const dout = el('div', 'bx-path-duelout');
-      dout.style.display = 'none';
-      let done = false;
-      dbtn.onclick = () => {
-        if (!done) {
-          const r = pathDuel(g.steps);
-          done = true;
-          if (!r) {
-            dout.append(el('span', 'bx-path-duelerr', '对局引擎未加载'));
-          } else {
-            dout.append(el('div', 'bx-path-duelline',
-              '最优首发：' + r.leadName));
-            dout.append(el('div', 'bx-path-duelline',
-              '胜 ' + r.wins + '/' + r.total + ' 种对方开局' +
-              (r.worstLeft > 0 ? ' · 最差还剩 ' + r.worstLeft + ' 只' : '')));
-            dout.append(el('div', 'bx-path-duelline dim',
-              '（这条路径的节奏：对手攻击 ×' + r.mods.atkF.toFixed(2) + '，我方 ×' + r.mods.atkM.toFixed(2) + '）'));
-          }
-        }
-        const open = dout.style.display !== 'none';
-        dout.style.display = open ? 'none' : 'block';
-        dbtn.textContent = open ? '⚔ 用这条打法推演对局' : '收起推演';
-      };
-      duel.append(dbtn);
-      duel.append(dout);
-      row.append(duel);
-    }
-
-    // 对局推演（用计算器的 core.js 引擎，按阵容对位逐场算）
-    {
-      const dm = (window.Core && window.Core.getData) ? window.Core.getData() : null;
-      const dpath = runDuelPath(0, 0);
-      if (dpath && dpath.length) {
-        const table = el('div', 'bx-sim-table');
-        table.style.display = 'none';
-        const btn = el('button', 'bx-path-simbtn', '▸ 对局推演（按阵容对位）');
-        btn.onclick = () => {
-          const open = table.style.display !== 'none';
-          table.style.display = open ? 'none' : 'block';
-          btn.textContent = open ? '▸ 对局推演（按阵容对位）' : '收起推演';
-        };
-        row.append(btn);
-
-        const head = el('div', 'bx-sim-row bx-sim-head');
-        head.append(el('span', 'bx-sim-t', '场次'));
-        head.append(el('span', 'bx-sim-a', '对位'));
-        head.append(el('span', 'bx-sim-d', '结果'));
-        head.append(el('span', 'bx-sim-h', '回合'));
-        table.append(head);
-
-        dpath.slice(0, 8).forEach((s, k) => {
-          const myN = (dm && dm.my && dm.my[s.i]) ? dm.my[s.i].n : ('我' + (s.i + 1));
-          const foeN = (dm && dm.foe && dm.foe[s.j]) ? dm.foe[s.j].n : ('敌' + (s.j + 1));
-          const line = el('div', 'bx-sim-row' + (s.win ? '' : ' dead'));
-          line.append(el('span', 'bx-sim-t', String(k + 1)));
-          line.append(el('span', 'bx-sim-a', myN + ' vs ' + foeN));
-          line.append(el('span', 'bx-sim-d', s.win ? '我方胜' : '我方负'));
-          line.append(el('span', 'bx-sim-h', (s.rounds || 0) + ' 回合'));
-          table.append(line);
-
-          const det = el('div', 'bx-sim-detail');
-          const pm = Math.round((s.bm || 0) * 100), qm = Math.round((s.am || 0) * 100);
-          const pf = Math.round((s.bf || 0) * 100), qf = Math.round((s.af || 0) * 100);
-          det.append(el('span', '', myN + ' ' + pm + '% → ' + qm + '%   ' + foeN + ' ' + pf + '% → ' + qf + '%'));
-          if (s.link) {
-            det.append(el('div', 'bx-sim-link', '→ 对方换 ' + s.link.in + '：' + (s.link.why || '')));
-          }
-          table.append(det);
-        });
-        row.append(table);
+        const seg = dmg * turns;
+        totalDmg += seg;
+        const dEl = el('span', 'rt-d', '-' + seg);
+        dEl.title = '上界：假设每回合都出最强的 ' + dmg;
+        row.append(dEl);
       } else {
-        row.append(el('div', 'bx-path-nofoe', '对局引擎未加载（需要 core.js）'));
+        row.append(el('span', 'rt-d dim', '—'));
+      }
+      rows.append(row);
+    });
+    card.append(rows);
+
+    // 威胁条（同 route.html 的 .hpb 血条）
+    if (totalDmg > 0 && fpk && fpk.me && Number(fpk.me.hp) > 0) {
+      const hpMax = Number(fpk.me.hp);
+      const perTurn = totalDmg / Math.max(1, g.steps.length * 3);
+      const death = Math.ceil(hpMax / Math.max(1, perTurn));
+      const pct = Math.min(100, Math.round(totalDmg / hpMax * 100));
+
+      const bar = el('div', 'rt-hpb');
+      bar.append(el('span', 'k', '威胁'));
+      const track = el('div', 'bar');
+      const fill = el('i');
+      fill.style.width = pct + '%';
+      fill.className = pct >= 100 ? 'full' : pct >= 60 ? 'mid' : 'low';
+      track.append(fill);
+      bar.append(track);
+      bar.append(el('span', 'v', '-' + Math.round(totalDmg) + ' / ' + hpMax + ' 血'));
+      card.append(bar);
+
+      if (death <= 12) {
+        card.append(el('div', 'rt-dead', '⚠ 按这条路径，你大约第 ' + death + ' 回合被打死'));
       }
     }
 
-    list.append(row);
+    // 操作
+    const acts = el('div', 'rt-acts');
+
+    // 推演对局
+    const dbtn = el('button', 'rt-btn', '⚔ 推演对局');
+    const dout = el('div', 'rt-out');
+
+    dbtn.onclick = () => {
+      if (!dout.dataset.done) {
+        dout.dataset.done = '1';
+        const r = pathDuel(g.steps);
+        if (!r) {
+          dout.append(el('div', 'ln', '对局引擎未加载'));
+        } else {
+          dout.append(el('div', 'ln', '最优首发：' + r.leadName));
+          dout.append(el('div', 'ln', '胜 ' + r.wins + '/' + r.total + ' 种对方开局' +
+            (r.worstLeft > 0 ? ' · 最差还剩 ' + r.worstLeft + ' 只' : '')));
+          dout.append(el('div', 'ln dim', '节奏：对手攻击 ×' + r.mods.atkF.toFixed(2) + '，我方 ×' + r.mods.atkM.toFixed(2)));
+        }
+      }
+      const open = dout.style.display === 'block';
+      dout.style.display = open ? 'none' : 'block';
+      dbtn.classList.toggle('on', !open);
+    };
+    acts.append(dbtn);
+
+    // 阵容对位
+    const sbtn = el('button', 'rt-btn', '▸ 阵容对位');
+    const sout = el('div', 'rt-out');
+    sbtn.onclick = () => {
+      if (!sout.dataset.done) {
+        sout.dataset.done = '1';
+        const dpath = runDuelPath(0, 0);
+        const dm = (window.Core && window.Core.getData) ? window.Core.getData() : null;
+        if (!dpath || !dpath.length) {
+          sout.append(el('div', 'ln', '对局引擎未加载'));
+        } else {
+          const sim = el('div', 'rt-sim');
+          const hd = el('div', 'hd');
+          hd.append(el('span', '', '场'));
+          hd.append(el('span', '', '对位'));
+          hd.append(el('span', '', '结果'));
+          hd.append(el('span', '', '回合'));
+          sim.append(hd);
+          dpath.slice(0, 8).forEach((s, k) => {
+            const myN = (dm && dm.my && dm.my[s.i]) ? dm.my[s.i].n : ('我' + (s.i + 1));
+            const foeN = (dm && dm.foe && dm.foe[s.j]) ? dm.foe[s.j].n : ('敌' + (s.j + 1));
+            const rr = el('div', 'r');
+            rr.append(el('span', 'n', String(k + 1)));
+            rr.append(el('span', 'p', myN + ' vs ' + foeN));
+            rr.append(el('span', 'w ' + (s.win ? 'win' : 'lose'), s.win ? '胜' : '负'));
+            rr.append(el('span', 't', (s.rounds || 0) + ' 回合'));
+            sim.append(rr);
+          });
+          sout.append(sim);
+        }
+      }
+      const open = sout.style.display === 'block';
+      sout.style.display = open ? 'none' : 'block';
+      sbtn.classList.toggle('on', !open);
+    };
+    acts.append(sbtn);
+
+    card.append(acts);
+    card.append(dout);
+    card.append(sout);
+    list.append(card);
   });
   body.append(list);
+
+  // 更多
+  if (info.groups.length > 12) {
+    const more = el('button', 'rt-btn', '（只显示前 12 类，共 ' + info.groups.length + ' 类）');
+    more.style.marginTop = '10px';
+    body.append(more);
+  }
 
   box.append(body);
   return box;
