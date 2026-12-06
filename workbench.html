@@ -7727,6 +7727,30 @@ function renderStyleBridge(host) {
   bar.append(b);
   bar.append(el('span', 'v', 'v' + s.v + ' · ' + s.rules + ' 条规则'));
 
+  const btnLoad = el('button', 'pb-stylebtn', '载入风格');
+  btnLoad.onclick = () => {
+    try {
+      const raw = localStorage.getItem('luoke.style.pack');
+      if (!raw) { alert('还没有保存过风格。先去「对局路径」页存一个。'); return; }
+      const pack = JSON.parse(raw);
+      // 把风格的策略勾选映射到装配台的策略节点
+      S.stylePack = pack;
+      const picked = pack.picked || [];
+      let applied = 0;
+      if (picked.length && S.graph && S.graph.nodes) {
+        S.graph.nodes.forEach(n => {
+          if (n.kind === 'strategy' && picked.indexOf(n.id) >= 0) {
+            n.on = true;
+            applied++;
+          }
+        });
+      }
+      renderAll();
+      setStatus('已载入风格「' + pack.name + '」' + (applied ? ' · 勾选 ' + applied + ' 条策略' : ''));
+    } catch (e) { alert('载入失败: ' + e.message); }
+  };
+  bar.append(btnLoad);
+
   const btn = el('button', 'pb-stylebtn', '查看规则');
   const box = el('div', 'pb-stylerules');
   box.style.display = 'none';

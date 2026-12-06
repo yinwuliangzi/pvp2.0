@@ -140,6 +140,64 @@
     return parts.join(' 且 ') || '无';
   }
 
+  /** 策略 → 规则（编译器）
+   * 每条策略必须能编出「至少一条可执行规则」，否则算表达不了。
+   * 映射：
+   *   phase  → when.phase
+   *   role   → when.role
+   *   prim   → pri +10（主策略优先）
+   *   acts[] → do（取第一个动作）
+   */
+  var ACT_TO_DO = {
+    'attack':  'press-on',
+    'charge':  'hold-energy',
+    'counter': 'safe-swap',
+    'switch':  'panic-swap',
+  };
+
+  function compileStrategy(s) {
+    if (!s || !s.id) return null;
+    var when = {};
+    if (s.phase) when.phase = s.phase;
+    if (s.role) when.role = s.role;
+
+    // 从 desc 里补更多条件（关键词 → 谓词）
+    var desc = s.desc || '';
+    if (/能量|聚能|高费|低费/.test(desc)) when.energy = /低费/.test(desc) ? 'low' : 'high';
+    if (/血|止损|压穿/.test(desc)) when.hp = 'low';
+    if (/斩杀|兑现|收割/.test(desc)) when.hits = 'canKill';
+    if (/先手|后手/.test(desc)) when.first = 'me';
+    if (/换人|反制/.test(desc)) when.intent = 'likely';
+    if (/克制|属性|穿透/.test(desc)) when.type = 'advantage';
+
+    var act = (s.acts && s.acts[0]) || 'attack';
+    return {
+      id: 'auto-' + s.id,
+      strategyId: s.id,
+      pri: 50 + (s.prim ? 10 : 0) + (when.phase === 'kill' ? 15 : 0),
+      when: when,
+      do: ACT_TO_DO[act] || 'press-on',
+      note: s.name,
+    };
+  }
+
+  /** 把一组策略编译成 StylePack 规则集 */
+  function compileStrategies(stratIds) {
+    var SP = window.STRATEGY_SPACE;
+    if (!SP || !SP.STRATS) return { ok: false, rules: [], failed: [] };
+    var ids = stratIds || SP.STRATS.map(function (s) { return s.id; });
+    var rules = [], failed = [];
+    ids.forEach(function (id) {
+      var s = SP.STRATS.filter(function (x) { return x.id === id; })[0];
+      if (!s) { failed.push(id); return; }
+      var r = compileStrategy(s);
+      if (r && r.when && Object.keys(r.when).length) rules.push(r);
+      else failed.push(id);
+    });
+    rules.sort(function (a, b) { return b.pri - a.pri; });
+    return { ok: failed.length === 0, rules: rules, failed: failed };
+  }
+
   /** 规则 → 对 route() 的影响（这一版只影响岔路取舍） */
   function compile(pack) {
     var rules = (pack && pack.rules) || [];
@@ -166,5 +224,7 @@
     fromPreset: fromPreset,
     describeWhen: describeWhen,
     compile: compile,
+    compileStrategy: compileStrategy,
+    compileStrategies: compileStrategies,
   };
 })();
