@@ -2196,6 +2196,70 @@ pre.code {
 .pb-foe-delta { font: 11px var(--mono); margin-top: 4px; letter-spacing: .02em; }
 .pb-foe-delta.good { color: #7ee2b8; }
 .pb-foe-delta.bad { color: #f06a5a; }
+
+/* ============ 对手路径面板 ============ */
+.bx-paths { border-top: 1px solid var(--line); flex: none; }
+.bx-paths-body { padding: 6px 8px 8px; }
+.bx-paths-empty { font-size: 9.5px; color: var(--fg3); padding: 6px 0; line-height: 1.6; }
+.bx-paths-sum {
+  display: flex; align-items: baseline; gap: 6px;
+  padding: 4px 6px; margin-bottom: 6px;
+  background: rgba(74,158,255,.06); border-radius: 4px;
+}
+.bx-paths-k { font-size: 8px; color: var(--fg3); letter-spacing: .05em; }
+.bx-paths-v { font: 700 11px var(--mono); color: var(--acc); }
+.bx-paths-list { display: flex; flex-direction: column; gap: 5px; }
+.bx-path {
+  padding: 5px 7px; border-radius: 5px;
+  background: var(--bg2); border: 1px solid var(--line);
+}
+.bx-path-hd { display: flex; align-items: center; gap: 6px; margin-bottom: 3px; }
+.bx-path-idx {
+  font: 700 8px var(--mono); color: var(--fg3);
+  background: rgba(255,255,255,.06); border-radius: 2px;
+  padding: 0 4px; flex: none;
+}
+.bx-path-roles { font: 600 9.5px var(--sans, system-ui); color: var(--fg); flex: 1; }
+.bx-path-count { font: 8px var(--mono); color: var(--fg3); flex: none; }
+.bx-path-acts { display: flex; flex-wrap: wrap; gap: 3px; }
+.bx-path-act {
+  font-size: 8px; color: var(--fg2);
+  background: rgba(255,255,255,.04);
+  border-radius: 2px; padding: 0 4px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%;
+}
+
+/* ============ 手册页：对手路径（放大版） ============ */
+.pb-paths { padding: 4px 0 30px; }
+.pb-paths .bx-paths { border-top: 0; }
+.pb-paths .bx-paths-body { padding: 0; }
+.pb-paths .bx-paths-sum {
+  padding: 10px 14px; margin-bottom: 16px; gap: 14px;
+  background: rgba(74,158,255,.08); border-radius: 8px;
+  border: 1px solid rgba(74,158,255,.2);
+}
+.pb-paths .bx-paths-k { font-size: 11px; }
+.pb-paths .bx-paths-v { font-size: 20px; }
+.pb-paths .bx-paths-list { gap: 10px; }
+
+.pb-paths .bx-path {
+  padding: 10px 14px; border-radius: 8px;
+  background: var(--bg2); border: 1px solid var(--line);
+  border-left: 3px solid rgba(74,158,255,.4);
+}
+.pb-paths .bx-path-hd { gap: 10px; margin-bottom: 6px; }
+.pb-paths .bx-path-idx {
+  font-size: 10px; padding: 1px 7px; border-radius: 4px;
+  background: rgba(74,158,255,.15); color: var(--acc);
+}
+.pb-paths .bx-path-roles { font-size: 13px; }
+.pb-paths .bx-path-count { font-size: 10.5px; color: var(--fg2); }
+.pb-paths .bx-path-acts { gap: 6px; margin-top: 2px; }
+.pb-paths .bx-path-act {
+  font-size: 10px; padding: 2px 7px; border-radius: 4px;
+  background: rgba(255,255,255,.05); color: var(--fg3);
+}
+.pb-paths .bx-sh { display: none; }
 </style>
 </head>
 <body>
@@ -6510,7 +6574,7 @@ const { buildTimeline, trialRun, previewOnFailChange } = __M.load('src/assembly/
 const S = {
   graph: defaultGraph('洛克 PVP · 默认装配'),
   viewMode: 'manual',
-  sideView: 'me',  // 'manual' 手册页 | 'work' 脚本+画布页
+  sideView: 'me',   // 'me' 我方手册 | 'paths' 对手路径
   swimZoom: 1,
   cvDrawer: null,          // 画布：左侧抽屉 'lib' | 'view' | null
   cvPropsOff: false,       // 画布：用户主动关掉了属性卡
@@ -7014,7 +7078,7 @@ function renderPlaybook() {
   if (!host) return;
   host.innerHTML = '';
 
-  // ---- 顶部：我方 / 对手 切换 ----
+  // ---- 顶部：我方手册 / 对手路径 ----
   const sideBar = el('div', 'pb-sideswitch');
   const mkBtn = (key, label) => {
     const b = el('button', 'pb-side' + (S.sideView === key ? ' on' : ''), label);
@@ -7024,13 +7088,27 @@ function renderPlaybook() {
     };
     return b;
   };
-  sideBar.append(mkBtn('me', '我方'));
-  sideBar.append(mkBtn('foe', '对手'));
+  sideBar.append(mkBtn('me', '我方手册'));
+  sideBar.append(mkBtn('paths', '对手路径'));
   sideBar.append(el('span', 'pb-side-hint',
-    S.sideView === 'foe'
-      ? '对手视角：同一份策略手册，按对手配招推演'
-      : '我方视角：按当前装配图执行'));
+    S.sideView === 'paths'
+      ? '枚举对手所有可能的打法组合（按角色序列聚类）'
+      : '按当前装配图执行'));
   host.append(sideBar);
+
+  // ---- 对手路径视图 ----
+  if (S.sideView === 'paths') {
+    if (typeof window.__bxPathsPanel === 'function') {
+      const wrap = el('div', 'pb-paths');
+      wrap.append(window.__bxPathsPanel());
+      host.append(wrap);
+    } else {
+      host.append(el('div', 'pb-empty', '路径枚举模块未加载。'));
+    }
+    renderSlotBar(S.lastSim);
+    renderTimeline(S.lastSim);
+    return;
+  }
 
   let scx = null;
   try { scx = strategyContext(); } catch { /* 数据缺就退化成结构视图 */ }
@@ -7046,102 +7124,6 @@ function renderPlaybook() {
   const phases = sortedPhases();
   const c = ckState();
 
-  // ---- 对手视角：显示对手的真实威胁（计算器算好的）----
-  if (S.sideView === 'foe') {
-    const pk = S.foePack || null;
-    const box = el('div', 'pb-foe');
-
-    if (!pk) {
-      box.append(el('div', 'pb-foe-hd', '对手：未载入'));
-      box.append(el('div', 'pb-foe-empty',
-        '从计算器点「装配台」跳过来时，会带上对手的技能、伤害和推测。'));
-      host.append(box);
-      renderSlotBar(S.lastSim);
-      renderTimeline(S.lastSim);
-      return;
-    }
-
-    // 标题：双方精灵 + 速度
-    box.append(el('div', 'pb-foe-hd', '对手：' + (pk.foe.name || '?') +
-      '   ' + pk.foe.hp + '/' + (pk.foe.maxHp || pk.foe.hp) + ' 血 · ' + pk.foe.energy + ' 能量'));
-    const spd = pk.speed || {};
-    const first = (Number(spd.me) >= Number(spd.foe)) ? '我方先手' : '对手先手';
-    box.append(el('div', 'pb-foe-sub',
-      '速度 ' + spd.me + ' vs ' + spd.foe + '   →   ' + first));
-
-    // 对手 4 个技能 + 完整威胁（和计算器里一样的字段）
-    const list = el('div', 'pb-foe-skills');
-    (pk.skills || []).forEach((sk, i) => {
-      const row = el('div', 'pb-foe-skill' + (sk.canKill ? ' danger' : ''));
-      const hd = el('div', 'pb-foe-sh');
-      hd.append(el('span', 'pb-foe-sn', (i + 1) + '. ' + sk.name));
-
-      // 「N 发」徽章
-      if (sk.status) {
-        hd.append(el('span', 'pb-foe-tag', '状态技'));
-      } else if (sk.hits === 1) {
-        hd.append(el('span', 'pb-foe-tag one', '一击'));
-      } else if (sk.hits >= 2) {
-        hd.append(el('span', 'pb-foe-tag hits', sk.hits + ' 发'));
-      }
-      if (sk.canKill) hd.append(el('span', 'pb-foe-tag danger', '能秒我'));
-      row.append(hd);
-
-      if (sk.missing) {
-        row.append(el('div', 'pb-foe-sd', '技能库里没有这条数据'));
-      } else {
-        // 伤害 + 百分比
-        if (!sk.status && sk.dmg > 0) {
-          row.append(el('div', 'pb-foe-val',
-            sk.dmg + '（满血 ' + sk.pct + '%）'));
-          // 进度条
-          const bar = el('div', 'pb-foe-bar');
-          const fill = el('i');
-          fill.style.width = Math.min(100, sk.pct) + '%';
-          fill.className = sk.pct >= 100 ? 'full' : sk.pct >= 50 ? 'mid' : 'low';
-          bar.append(fill);
-          row.append(bar);
-        } else if (sk.status) {
-          row.append(el('div', 'pb-foe-sd', '无直接伤害 · 耗能 ' + sk.cost));
-        }
-        // 完整预览行
-        if (sk.preview) {
-          row.append(el('div', 'pb-foe-sd', sk.preview));
-        }
-        // 状态技效果
-        if (sk.status && sk.effect) {
-          row.append(el('div', 'pb-foe-sd', sk.effect));
-        }
-        // 推测
-        if (sk.lean) {
-          row.append(el('div', 'pb-foe-lean', '↩ ' + sk.lean));
-        }
-        // 局面分（他出手之后，对他有利还是不利）
-        if (typeof sk.delta === 'number' && sk.delta !== 0) {
-          const dv = el('div', 'pb-foe-delta' + (sk.delta > 0 ? ' good' : ' bad'),
-            '📊 他的局面 ' + (sk.delta > 0 ? '+' : '') + sk.delta);
-          row.append(dv);
-        }
-      }
-      list.append(row);
-    });
-    box.append(list);
-
-    // 对手推测
-    if (pk.predict && pk.predict.length) {
-      const pr = el('div', 'pb-foe-predict');
-      pr.append(el('span', 'pb-foe-pt', '对手最可能：'));
-      pk.predict.forEach((x) => {
-        pr.append(el('span', 'pb-foe-pc', '「' + x.name + '」' + x.pct + '%'));
-      });
-      box.append(pr);
-    }
-
-    host.append(box);
-    renderSlotBar(S.lastSim);
-    renderTimeline(S.lastSim);
-    return;
-  }
 
   for (const p of phases) {
     const phaseNode = S.graph.nodes.find(n => n.id === p.id);
@@ -9596,6 +9578,77 @@ function foeChain() {
   return out.length > 1 ? out : my;
 }
 
+/* ============================ 对手路径枚举 ============================
+ *
+ * 理论基础：
+ *   对手在同一局面下不是「只有一个最优解」，而是有一个策略空间。
+ *   一局 = 每个阶段选一条策略 → 路径 = 阶段策略序列。
+ *
+ *   路径总数 = Π(各阶段策略数)
+ *   5 个阶段 × 每阶段 3-8 条 → 几百到几千条
+ *
+ *   不做逐回合数值推演（那是指数爆炸），
+ *   而是把「策略序列」当作路径，按角色序列（role chain）聚类。
+ *   同类路径共享同一个「打法人格」，可以只看代表。
+ * ================================================================ */
+
+function enumerateFoePaths() {
+  if (typeof sortedPhases !== 'function' || typeof strategiesOfPhase !== 'function') {
+    return { phases: [], total: 0, groups: [] };
+  }
+  const phases = sortedPhases();
+  if (!phases.length) return { phases: [], total: 0, groups: [] };
+
+  // 每个阶段的策略池
+  const pools = phases.map(ph => {
+    let list = [];
+    try { list = strategiesOfPhase(S.graph, ph) || []; } catch (e) {}
+    return list;
+  });
+
+  // 笛卡尔积（上限保护，避免路径数爆炸）
+  const LIMIT = 20000;
+  let total = 1;
+  for (const p of pools) total *= Math.max(1, p.length);
+  const capped = total > LIMIT;
+
+  const combos = [];
+  (function rec(i, acc) {
+    if (combos.length >= LIMIT) return;
+    if (i >= pools.length) { combos.push(acc.slice()); return; }
+    const pool = pools[i];
+    if (!pool.length) { acc.push(null); rec(i + 1, acc); acc.pop(); return; }
+    for (const st of pool) {
+      acc.push(st);
+      rec(i + 1, acc);
+      acc.pop();
+      if (combos.length >= LIMIT) return;
+    }
+  })(0, []);
+
+  // 按 role 序列聚类
+  const groups = {};
+  for (const combo of combos) {
+    const roles = combo.map(s => (s && s.role) || '?');
+    const key = roles.join('>');
+    if (!groups[key]) {
+      groups[key] = {
+        key,
+        roles,
+        count: 0,
+        sample: combo,
+        acts: combo.map(s => (s && s.act) || '?'),
+        names: combo.map(s => (s && (s.tag || '') + ' ' + (s.name || '')) || '—'),
+      };
+    }
+    groups[key].count++;
+  }
+  const list = Object.values(groups).sort((a, b) => b.count - a.count);
+  return { phases, total, capped, combos: combos.length, groups: list };
+}
+
+const ROLE_CN = { info: '情报', tank: '联防', sweep: '收割', '?': '?' };
+
 function bxRisk(chain) {
   try { return chainRisk(chain); } catch (e) {
     return { canTimeout: 0, silentFails: 0, halts: 0, hasRecover: false,
@@ -9912,15 +9965,6 @@ const LOAD_KEY = 'luoke.workbench.loadout';
       const arr = foeQ.split(',').map(decodeURIComponent).filter(Boolean);
       if (arr.length) S.foeMoves = arr;
     }
-    // 直接指定手册页显示哪一侧
-    const sideQ = sp.get('side');
-    if (sideQ === 'foe' || sideQ === 'me') {
-      S.sideView = sideQ;
-      // workbench.js 初始化时这个脚本还没执行，所以要主动重渲染一次
-      if (typeof renderPlaybook === 'function') {
-        setTimeout(function () { try { renderPlaybook(); } catch (e) {} }, 0);
-      }
-    }
     // 计算器打包的「对手威胁」：优先 URL 里的 base64，其次 localStorage
     try {
       const packQ = sp.get('pack');
@@ -10102,6 +10146,62 @@ function bxLoadout() {
   box.append(body);
   return box;
 }
+
+/** 对手路径枚举面板 */
+function bxPathsPanel() {
+  const box = el('div', 'bx-paths');
+  const hd = el('div', 'bx-sh');
+  hd.append(el('span', '', '对手路径'));
+  let info = null;
+  try { info = enumerateFoePaths(); } catch (e) { info = null; }
+  hd.append(el('span', 'bx-n', info ? (info.combos + ' 条') : '—'));
+  box.append(hd);
+
+  const body = el('div', 'bx-paths-body');
+  if (!info || !info.groups.length) {
+    body.append(el('div', 'bx-paths-empty', '装配图里还没有策略，无法枚举。'));
+    box.append(body);
+    return box;
+  }
+
+  // 概况
+  const sum = el('div', 'bx-paths-sum');
+  sum.append(el('span', 'bx-paths-k', '路径总数'));
+  sum.append(el('span', 'bx-paths-v', String(info.total) + (info.capped ? '（截断演示）' : '')));
+  sum.append(el('span', 'bx-paths-k', '聚类'));
+  sum.append(el('span', 'bx-paths-v', String(info.groups.length) + ' 类'));
+  body.append(sum);
+
+  // 分组列表
+  const list = el('div', 'bx-paths-list');
+  info.groups.slice(0, 8).forEach((g, i) => {
+    const row = el('div', 'bx-path');
+    const pct = info.combos ? Math.round(g.count / info.combos * 100) : 0;
+
+    const hd2 = el('div', 'bx-path-hd');
+    hd2.append(el('span', 'bx-path-idx', String(i + 1)));
+    const roles = g.roles.map(r => ROLE_CN[r] || r).join(' → ');
+    hd2.append(el('span', 'bx-path-roles', roles));
+    hd2.append(el('span', 'bx-path-count', g.count + ' 条 · ' + pct + '%'));
+    row.append(hd2);
+
+    // 代表路径的每阶段策略名
+    const acts = el('div', 'bx-path-acts');
+    g.names.forEach((nm, k) => {
+      if (k >= 5) return;
+      acts.append(el('span', 'bx-path-act', nm));
+    });
+    row.append(acts);
+    list.append(row);
+  });
+  body.append(list);
+
+  box.append(body);
+  return box;
+}
+
+// 暴露给 workbench.js（手册页要用）
+try { window.__bxPathsPanel = bxPathsPanel; window.__enumerateFoePaths = enumerateFoePaths; } catch (e) {}
 
 /* ============================ 右侧面板 ============================ */
 function bxSide(chain, risk) {
