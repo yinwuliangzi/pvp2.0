@@ -294,6 +294,39 @@
   background: rgba(232,162,58,.08); border: 1px solid rgba(232,162,58,.22);
   color: #E8C878; margin-bottom: 12px; line-height: 1.6;
 }
+
+.fl-alt {
+  font-size: 9px; color: var(--di); margin-top: 3px;
+  padding-left: 2px; line-height: 1.4;
+}
+
+/* 路径树 */
+.tree-wrap { background: var(--p); border: 1px solid var(--ln); border-radius: 12px; padding: 14px 16px; }
+.tree-title { font-size: 13px; font-weight: 700; margin-bottom: 12px; }
+.tree-title span { font-size: 11px; font-weight: 400; color: var(--di); margin-left: 8px; }
+
+.tree-row { display: flex; align-items: center; padding: 2px 0; }
+.tree-branch { color: var(--di); font-size: 11px; margin-right: 6px; flex: none; }
+
+.tree-card {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 5px 12px; border-radius: 7px;
+  background: var(--p2); border: 1px solid var(--ln);
+  border-left: 3px solid var(--ln); font-size: 11.5px;
+}
+.tree-card.win { border-left-color: var(--win); }
+.tree-card.lose { border-left-color: var(--lose); }
+.tree-card b { color: var(--tx); font-weight: 600; }
+.tree-card i { font-style: normal; color: var(--di); font-size: 9.5px; font-family: var(--mono); margin-left: -4px; }
+.tree-card .vs { color: var(--di); font-size: 9px; }
+.tree-card .ht { font-size: 10px; color: var(--gold); font-family: var(--mono); }
+.tree-card .rs { font-size: 10px; font-weight: 700; padding: 1px 7px; border-radius: 4px; }
+.tree-card .rs.w { background: rgba(47,191,113,.16); color: #7DDDA8; }
+.tree-card .rs.l { background: rgba(224,99,74,.16); color: #F0A08C; }
+
+.tree-branch-lbl {
+  font-size: 10px; color: var(--di); padding-top: 3px; padding-bottom: 1px;
+}
 </style>
 </head>
 <body data-page="route">
@@ -335,100 +368,83 @@
 
 
   
-  // 路径图：每场一张卡，信息全在卡里
+  // 路径树：从首发开始，展开「换人分支」
+  function buildTree(i, j, hm, hf, depth) {
+    if (depth <= 0 || hm[i] <= 0 || hf[j] <= 0) return null;
+    var r;
+    try { r = Core.duel(i, j, hm[i], hf[j]); } catch (e) { return null; }
+    var node = {
+      i: i, j: j, bm: hm[i], bf: hf[j], am: r.m, af: r.f,
+      win: r.win, rounds: r.rounds, fast: r.fast, children: [], side: ''
+    };
+    if (r.f <= 0.001) {
+      // 对方倒下 → 换人分支
+      var aliveF = [];
+      for (var k = 0; k < hf.length; k++) if (hf[k] > 0) aliveF.push(k);
+      node.side = 'foe';
+      aliveF.slice(0, 3).forEach(function (k) {
+        var hf2 = hf.slice(); hf2[j] = 0;
+        var hm2 = hm.slice(); hm2[i] = r.m;
+        var ch = buildTree(i, k, hm2, hf2, depth - 1);
+        if (ch) node.children.push(ch);
+      });
+    } else if (r.m <= 0.001) {
+      // 我方倒下 → 换人分支
+      var aliveM = [];
+      for (var k2 = 0; k2 < hm.length; k2++) if (hm[k2] > 0) aliveM.push(k2);
+      node.side = 'me';
+      aliveM.slice(0, 3).forEach(function (k2) {
+        var hm3 = hm.slice(); hm3[i] = 0;
+        var hf3 = hf.slice(); hf3[j] = r.f;
+        var ch2 = buildTree(k2, j, hm3, hf3, depth - 1);
+        if (ch2) node.children.push(ch2);
+      });
+    }
+    return node;
+  }
+
+  function renderNode(node, depth) {
+    if (!node) return '';
+    var my = D.my[node.i], foe = D.foe[node.j];
+    var hits = '';
+    try { if (D.T && D.T[node.i] && D.T[node.j]) hits = D.T[node.i][node.j][0] + '/' + D.T[node.i][node.j][1]; } catch (e) {}
+
+    var pad = depth * 28;
+    var html = '<div class="tree-row" style="padding-left:' + pad + 'px">';
+    if (depth > 0) html += '<span class="tree-branch">└</span>';
+    html += '<span class="tree-card ' + (node.win ? 'win' : 'lose') + '">';
+    html += '<b>' + my.n + '</b><i>' + Math.round(node.bm * 100) + '%</i>';
+    html += '<span class="vs">vs</span>';
+    html += '<b>' + foe.n + '</b><i>' + Math.round(node.bf * 100) + '%</i>';
+    if (hits) html += '<span class="ht">' + hits + '击</span>';
+    html += '<span class="rs ' + (node.win ? 'w' : 'l') + '">' + (node.win ? '胜' : '负') + ' · ' + node.rounds + '回</span>';
+    html += '</span></div>';
+
+    if (node.side && node.children.length) {
+      html += '<div class="tree-branch-lbl" style="padding-left:' + (pad + 28) + 'px">' +
+        (node.side === 'foe' ? '对方换人（' + node.children.length + ' 种）' : '我方换人（' + node.children.length + ' 种）') +
+      '</div>';
+    }
+    node.children.forEach(function (ch) { html += renderNode(ch, depth + 1); });
+    return html;
+  }
+
   function renderFlow(p) {
     var host = document.getElementById('flowWrap');
     if (!host) return;
-    if (!p.steps.length) { host.innerHTML = ''; return; }
+    if (typeof Core === 'undefined' || !Core.duel) { host.innerHTML = ''; return; }
 
-    // 先扫一遍，找「最该换人」的那一场
-    var worst = -1, worstWhy = '';
-    p.steps.forEach(function (s, k) {
-      try {
-        var mh = D.T[s.i][s.j][0], fh = D.T[s.i][s.j][1];
-        if (!s.win && worst < 0 && (s.bm < 0.6 || mh >= fh + 2)) {
-          worst = k;
-          worstWhy = (s.bm < 0.6 ? '血量只剩 ' + Math.round(s.bm * 100) + '%' : '击数差 ' + (mh - fh));
-        }
-      } catch (e) {}
-    });
+    // 初始血量全满
+    var hm = D.my.map(function () { return 1; });
+    var hf = D.foe.map(function () { return 1; });
 
-    var html = '<div class="fl-wrap">';
-    html += '<div class="fl-title">对局路径 <span>首发 → 逐场对位 → 换人收尾</span></div>';
+    var root = buildTree(0, 0, hm, hf, 3);
+    if (!root) { host.innerHTML = ''; return; }
 
-    if (worst >= 0) {
-      var ws = p.steps[worst];
-      html += '<div class="fl-key">⚑ 关键：第 ' + (worst + 1) + ' 场（' +
-        D.my[ws.i].n + ' vs ' + D.foe[ws.j].n + '）是坑 —— ' + worstWhy +
-        '，建议第 ' + worst + ' 场打完就换人</div>';
-    }
-
-    html += '<div class="fl-track">';
-
-    p.steps.forEach(function (s, k) {
-      var myB = Math.round(s.bm * 100), myA = Math.round(s.am * 100);
-      var foB = Math.round(s.bf * 100), foA = Math.round(s.af * 100);
-      var hits = '';
-      try { if (D.T && D.T[s.i] && D.T[s.i][s.j]) hits = D.T[s.i][s.j][0] + '/' + D.T[s.i][s.j][1]; } catch (e) {}
-
-      html += '<div class="fl-card ' + (s.win ? 'win' : 'lose') + '">';
-
-      // 场次头
-      html += '<div class="fl-hd"><span class="no">' + (k + 1) + '</span>';
-      html += '<span class="res">' + (s.win ? '我方胜' : '我方负') + '</span></div>';
-
-      // 我方
-      html += '<div class="fl-side me">';
-      html += '<div class="nm">' + D.my[s.i].n + '<i>' + D.my[s.i].t + '</i></div>';
-      html += '<div class="hpbar"><i style="width:' + myA + '%"></i></div>';
-      html += '<div class="hpt">' + myB + '% → ' + myA + '%</div>';
-      html += '</div>';
-
-      // vs
-      html += '<div class="fl-vs">';
-      html += '<span class="v">VS</span>';
-      if (hits) html += '<span class="h">' + hits + '击</span>';
-      html += '<span class="r">' + (s.fast ? '我先手' : '他先手') + ' · ' + s.rounds + '回合</span>';
-      html += '</div>';
-
-      // 对方
-      html += '<div class="fl-side foe' + (s.win ? ' dead' : '') + '">';
-      html += '<div class="nm">' + D.foe[s.j].n + '<i>' + D.foe[s.j].t + '</i></div>';
-      html += '<div class="hpbar"><i style="width:' + foA + '%"></i></div>';
-      html += '<div class="hpt">' + foB + '% → ' + foA + '%</div>';
-      html += '</div>';
-
-      // 这一手的建议
-      var adv = '', advCls = '';
-      try {
-        var mh = D.T[s.i][s.j][0], fh = D.T[s.i][s.j][1];
-        if (s.win) {
-          if (mh < fh) { adv = '稳赢 · 直接打'; advCls = 'good'; }
-          else { adv = '险胜 · 打完就换'; advCls = 'ok'; }
-        } else {
-          if (s.bm < 0.6) { adv = '血不够 · 别送，早换'; advCls = 'bad'; }
-          else if (mh >= fh + 2) { adv = '打不过 · 该换人'; advCls = 'bad'; }
-          else { adv = '五五开 · 拼先手'; advCls = 'ok'; }
-        }
-      } catch (e) {}
-      if (adv) {
-        html += '<div class="fl-adv ' + advCls + '">' + adv + '</div>';
-      }
-
-      // 换人
-      if (s.link) {
-        var byFoe = s.link.side === 'foe';
-        html += '<div class="fl-chg ' + (byFoe ? 'foe' : 'me') + '">';
-        html += (byFoe ? '对方换 ' : '我方换 ') + '<b>' + s.link.in + '</b>';
-        html += '</div>';
-      }
-
-      html += '</div>';
-      // 卡片之间的箭头
-      if (k < p.steps.length - 1) html += '<div class="fl-arrow">→</div>';
-    });
-
-    html += '</div></div>';
+    var html = '<div class="tree-wrap">';
+    html += '<div class="tree-title">路径树 <span>每场有多个换人分支 · 展开 3 层</span></div>';
+    html += renderNode(root, 0);
+    html += '</div>';
     host.innerHTML = html;
   }
 
