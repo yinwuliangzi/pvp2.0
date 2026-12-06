@@ -169,6 +169,8 @@
     if (/先手|后手/.test(desc)) when.first = 'me';
     if (/换人|反制/.test(desc)) when.intent = 'likely';
     if (/克制|属性|穿透/.test(desc)) when.type = 'advantage';
+    if (/印记|星陨|冻结|层/.test(desc)) when.mark = 'some';
+    if (/魔力值|领先|落后|赛点/.test(desc)) when.score = 'lead';
 
     var act = (s.acts && s.acts[0]) || 'attack';
     return {
