@@ -580,6 +580,29 @@
 }
 .cc-box b { font-size: 11px; color: var(--gold); font-weight: 700; }
 .cc-box span { font-size: 10.5px; color: var(--mu); line-height: 1.6; }
+
+.sb-stat { margin-left: 10px; font-size: 10.5px; color: var(--di); }
+.sb-stat b { color: var(--tx); font-weight: 700; }
+.sb-stat b.up { color: var(--win); }
+.sb-stat b.down { color: var(--lose); }
+
+.sdr-strats { display: flex; flex-wrap: wrap; gap: 4px; }
+.sdr-strat {
+  font-size: 10px; padding: 2px 8px; border-radius: 5px;
+  background: rgba(255,255,255,.03); border: 1px solid var(--ln);
+  color: var(--mu); cursor: pointer; white-space: nowrap;
+}
+.sdr-strat.on { background: #1D2740; border-color: var(--acc); color: #C3CDFF; }
+.sdr-strat em { font-style: normal; font-size: 8px; color: var(--gold); margin-left: 3px; }
+.sdr-ph { margin-bottom: 9px; }
+.sdr-ph-hd { display: flex; align-items: center; gap: 6px; font-size: 10px; color: var(--mu); margin-bottom: 4px; }
+.sdr-ph-hd i { width: 6px; height: 6px; border-radius: 50%; flex: none; }
+.sdr-ph-hd span { color: var(--di); font-size: 9px; }
+.sdr-hint { font-size: 9px; color: var(--di); font-weight: 400; margin-left: 6px; }
+.sdr-preds { width: 100%; border-collapse: collapse; font-size: 10px; }
+.sdr-preds th { text-align: left; padding: 3px 6px; color: var(--di); font-size: 9px; border-bottom: 1px solid var(--ln); }
+.sdr-preds td { padding: 3px 6px; color: var(--mu); border-bottom: 1px solid rgba(255,255,255,.03); }
+.sdr-preds code { font-size: 9.5px; color: #9fc4ff; background: rgba(255,255,255,.05); padding: 0 4px; border-radius: 3px; }
 </style>
 </head>
 <body data-page="route">
@@ -616,6 +639,7 @@
 
 <script src="core.js"></script>
 <script src="duel-data.js"></script>
+<script src="strategy-space.js"></script>
 <script src="style-pack.js"></script>
 <script src="duel-nav.js"></script>
 <script src="duel-touch.js"></script>
@@ -929,6 +953,35 @@
       };
       host.appendChild(b);
     });
+
+    // 预测通：当前风格 vs 均衡风格，在 6×6 首发组合上的胜场差
+    var stat = document.getElementById('sbStat');
+    if (!stat) {
+      stat = document.createElement('span');
+      stat.id = 'sbStat';
+      stat.className = 'sb-stat';
+      host.parentNode.insertBefore(stat, host.nextSibling);
+    }
+    try {
+      var winCount = function (style) {
+        var w = 0;
+        for (var i = 0; i < D.my.length; i++) {
+          for (var j = 0; j < D.foe.length; j++) {
+            if (Core.path(i, j, null, style).win) w++;
+          }
+        }
+        return w;
+      };
+      var cur = winCount(curStyle);
+      var base = winCount(window.StylePack.fromPreset('balanced'));
+      var total = D.my.length * D.foe.length;
+      var diff = cur - base;
+      var rules = (curStyle && curStyle.rules || []).length;
+      stat.innerHTML = '这套风格 <b>' + cur + '/' + total + '</b> 胜场' +
+        (diff ? '（比均衡 <b class="' + (diff > 0 ? 'up' : 'down') + '">' +
+          (diff > 0 ? '+' : '') + diff + '</b>）' : '（与均衡相同）') +
+        ' · ' + rules + ' 条规则';
+    } catch (e) { stat.textContent = ''; }
   }
 
   function openStyleDrawer() {
@@ -966,6 +1019,43 @@
     });
     html += '</div></div>';
 
+    // ② 挑策略（27 条按阶段分组）
+    var SP = window.STRATEGY_SPACE;
+    if (SP && SP.PHASES && SP.STRATS) {
+      html += '<div class="sdr-sec"><div class="sdr-t">挑策略 <span class="sdr-hint">strategy-space · ' +
+        SP.STRATS.length + ' 条，按阶段分组</span></div>';
+      var picked = (curStyle && curStyle.picked) || [];
+      SP.PHASES.forEach(function (ph) {
+        var list = SP.STRATS.filter(function (s) { return s.phase === ph.key; });
+        html += '<div class="sdr-ph">';
+        html += '<div class="sdr-ph-hd"><i style="background:' + ph.color + '"></i>' +
+          ph.label + ' <span>' + ph.from + '–' + ph.to + ' 回合</span></div>';
+        html += '<div class="sdr-strats">';
+        list.forEach(function (s) {
+          var on = picked.indexOf(s.id) >= 0 ? ' on' : '';
+          html += '<span class="sdr-strat' + on + '" data-s="' + s.id + '">' +
+            s.name + (s.prim ? '<em>主</em>' : '') + '</span>';
+        });
+        html += '</div></div>';
+      });
+      html += '</div>';
+    }
+
+    // ④ 谓词表
+    var P = window.StylePack.PREDS;
+    var cntBy = {};
+    (curStyle && curStyle.rules || []).forEach(function (r) {
+      if (r.when) Object.keys(r.when).forEach(function (k) { cntBy[k] = (cntBy[k] || 0) + 1; });
+    });
+    html += '<div class="sdr-sec"><div class="sdr-t">谓词表 <span class="sdr-hint">10 个 · 覆盖 27/27</span></div>';
+    html += '<table class="sdr-preds"><thead><tr><th>谓词</th><th>取值</th><th>用到</th></tr></thead><tbody>';
+    Object.keys(P).forEach(function (k) {
+      html += '<tr><td><code>' + k + '</code></td>';
+      html += '<td>' + P[k].vals.slice(0, 4).join(' / ') + (P[k].vals.length > 4 ? ' …' : '') + '</td>';
+      html += '<td>' + (cntBy[k] || 0) + '</td></tr>';
+    });
+    html += '</tbody></table></div>';
+
     // 影响
     var cmp = window.StylePack.compile(curStyle);
     html += '<div class="sdr-sec"><div class="sdr-t">影响</div><div class="sdr-eff">';
@@ -990,6 +1080,18 @@
         render();
       };
     });
+    d.querySelectorAll('.sdr-strat').forEach(function (sp) {
+      sp.onclick = function () {
+        if (!curStyle.picked) curStyle.picked = [];
+        var id = sp.getAttribute('data-s');
+        var at = curStyle.picked.indexOf(id);
+        if (at >= 0) curStyle.picked.splice(at, 1);
+        else curStyle.picked.push(id);
+        sp.classList.toggle('on');
+        window.StylePack.save(curStyle);
+      };
+    });
+
     document.getElementById('sdrSave').onclick = function () {
       if (window.StylePack.save(curStyle)) alert('已存为风格（v' + curStyle.v + '），装配台可载入');
       else alert('保存失败');
@@ -1154,7 +1256,7 @@
 
   function render() {
     D = Core.getData();   // 计算器数据可能已更新
-    var p = Core.path(leadM, leadF);
+    var p = Core.path(leadM, leadF, null, curStyle);
     renderLeadButtons(p);
     renderSum(p);
     renderSteps(p);
@@ -1164,7 +1266,17 @@
   }
 
   function renderLeadButtons(p) {
-    var rep = Core.leadReport(undefined);
+    // 用当前风格算每个首发的胜场
+    var rep = { byLead: {} };
+    D.my.forEach(function (m, k) {
+      var wins = 0, total = 0;
+      D.foe.forEach(function (f, j) {
+        var r = Core.path(k, j, null, curStyle);
+        total++;
+        if (r.win) wins++;
+      });
+      rep.byLead[k] = { wins: wins, total: total };
+    });
     var htmlM = '';
     D.my.forEach(function (m, k) {
       var o = rep.byLead[k];

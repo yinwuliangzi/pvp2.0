@@ -126,24 +126,53 @@
   /* ========== 4. 换人策略 ========== */
   const fastEnough = (spM, spF) => spM > spF;
 
-  function scoreFoe(i, k) {                       // 对方第 k 只对我方 i 的优劣
+  /* 风格权重：只影响「换人偏好」，不改伤害/几击
+   * aggressive: 优先能杀的（看重几击差）
+   * tank:       优先血厚的（尽量少吃伤害）
+   * info:       优先能拿到信息的（速度差 / 属性）
+   * 空 style 时全部权重为 0，与原来完全一致
+   */
+  function styleW(style) {
+    const s = style || {};
+    const kind = s.kind || s.id || '';
+    if (kind === 'rush' || kind === 'aggressive') return { kill: 0.6, tank: -0.2, spd: 0.2 };
+    if (kind === 'trade') return { kill: 0.3, tank: 0.3, spd: 0 };
+    if (kind === 'first-strike') return { kill: 0.1, tank: 0, spd: 0.7 };
+    if (kind === 'attr-counter') return { kill: 0.2, tank: 0.4, spd: 0 };
+    if (kind === 'target-lead') return { kill: 0.5, tank: 0, spd: 0.1 };
+    return { kill: 0, tank: 0, spd: 0 };
+  }
+
+  function scoreFoe(i, k, style) {                 // 对方第 k 只对我方 i 的优劣
     const a = DATA.T[i][k][0], b = DATA.T[i][k][1];
     const win = b < a || (a === b && DATA.foe[k].spd > DATA.my[i].spd);
-    return win ? 100 + (b - a) : -(a - b);
+    const base = win ? 100 + (b - a) : -(a - b);
+    const w = styleW(style);
+    if (!w.kill && !w.tank && !w.spd) return base;
+    const killAmp = (a - b) * w.kill;              // 他几击越少越赚
+    const tankAmp = (b - a) * w.tank;              // 他越难打死我越稳
+    const spdAmp = (DATA.foe[k].spd - DATA.my[i].spd) / 100 * w.spd;
+    return base + killAmp + tankAmp + spdAmp;
   }
-  function scoreMe(k, j) {                        // 我方第 k 只对对方 j 的优劣
+  function scoreMe(k, j, style) {                  // 我方第 k 只对对方 j 的优劣
     const a = DATA.T[k][j][0], b = DATA.T[k][j][1];
     const win = a < b || (a === b && DATA.my[k].spd > DATA.foe[j].spd);
-    return win ? 100 + (b - a) : -(b - a);
+    const base = win ? 100 + (b - a) : -(b - a);
+    const w = styleW(style);
+    if (!w.kill && !w.tank && !w.spd) return base;
+    const killAmp = (b - a) * w.kill;
+    const tankAmp = (a - b) * w.tank;
+    const spdAmp = (DATA.my[k].spd - DATA.foe[j].spd) / 100 * w.spd;
+    return base + killAmp + tankAmp + spdAmp;
   }
-  function bestForFoe(hf, i) {
+  function bestForFoe(hf, i, style) {
     let best = -1, bs = -1e9;
-    for (const k of alive(hf)) { const s = scoreFoe(i, k); if (s > bs) { bs = s; best = k; } }
+    for (const k of alive(hf)) { const s = scoreFoe(i, k, style); if (s > bs) { bs = s; best = k; } }
     return best;
   }
-  function bestForMe(hm, j) {
+  function bestForMe(hm, j, style) {
     let best = -1, bs = -1e9;
-    for (const k of alive(hm)) { const s = scoreMe(k, j); if (s > bs) { bs = s; best = k; } }
+    for (const k of alive(hm)) { const s = scoreMe(k, j, style); if (s > bs) { bs = s; best = k; } }
     return best;
   }
   function pickForFoe(hf, i, rng, greedy) {
@@ -189,7 +218,7 @@
   /* ========== 6. 确定性路径 ========== */
   const DET = (mods) => ({ mods, variance: 0, crit: 0, rng: () => 0.5 });
 
-  function path(leadM, leadF, mods) {
+  function path(leadM, leadF, mods, style) {
     const o = DET(mods);
     const hm = DATA.my.map(() => 1), hf = DATA.foe.map(() => 1);
     let i = leadM, j = leadF;
@@ -201,19 +230,19 @@
       hm[i] = d.m; hf[j] = d.f;
       if (d.win) {
         if (!alive(hf).length) break;
-        const k = bestForFoe(hf, i);
+        const k = bestForFoe(hf, i, style);
         steps[steps.length - 1].link = {
           side: 'foe', out: DATA.foe[j].n, in: DATA.foe[k].n,
-          why: scoreFoe(i, k) >= 100 ? '针对你场上的 ' + DATA.my[i].n + '，它是最优解'
+          why: scoreFoe(i, k, style) >= 100 ? '针对你场上的 ' + DATA.my[i].n + '，它是最优解'
                                      : '对方已没人能赢 ' + DATA.my[i].n + '，派它消耗'
         };
         j = k;
       } else {
         if (!alive(hm).length) break;
-        const k = bestForMe(hm, j);
+        const k = bestForMe(hm, j, style);
         steps[steps.length - 1].link = {
           side: 'me', out: DATA.my[i].n, in: DATA.my[k].n,
-          why: scoreMe(k, j) >= 100 ? '能赢 ' + DATA.foe[j].n + ' 且剩血最多'
+          why: scoreMe(k, j, style) >= 100 ? '能赢 ' + DATA.foe[j].n + ' 且剩血最多'
                                     : '剩下的人都赢不了，派它消耗掉 ' + DATA.foe[j].n
         };
         i = k;
@@ -233,7 +262,8 @@
     const mods = o.mods;
     const maxForks = o.maxForks == null ? 3 : o.maxForks;
 
-    const main = path(leadM, leadF, mods);
+    const style = o.style || null;
+    const main = path(leadM, leadF, mods, style);
     const turnsOf = (steps) => steps.reduce((a, s) => a + (s.rounds || 0), 0);
     const mainTurns = turnsOf(main.steps);
 
@@ -243,7 +273,7 @@
         if (k === leadF) continue;
         if (DATA.foe[k].n === DATA.foe[leadF].n) continue;
         let p2;
-        try { p2 = path(leadM, k, mods); } catch (e) { continue; }
+        try { p2 = path(leadM, k, mods, style); } catch (e) { continue; }
         const t2 = turnsOf(p2.steps);
         forks.push({
           kind: 'foe-swap',
