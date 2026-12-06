@@ -66,6 +66,60 @@
 .lockbar b{color:#D6D8DC}
 .lockbar button{margin-left:auto;background:none;border:1px solid #2F6B4B;color:#7DDDA8;
   border-radius:7px;padding:3px 10px;font-size:11.5px;cursor:pointer}
+
+/* 对手路径：决策空间 */
+.rp-phases { display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px; }
+.rp-phase {
+  background: var(--p); border: 1px solid var(--ln);
+  border-radius: 11px; overflow: hidden;
+}
+.rp-ph-hd {
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px 14px;
+  background: rgba(255,255,255,.02);
+  border-bottom: 1px solid var(--ln);
+  flex-wrap: wrap;
+}
+.rp-ph-hd .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.rp-ph-hd .t { font-size: 13px; font-weight: 700; }
+.rp-ph-hd .r { font-size: 10.5px; color: var(--di); font-family: ui-monospace, monospace; }
+.rp-ph-hd .n {
+  font-size: 10px; padding: 1px 8px; border-radius: 4px;
+  background: rgba(74,158,255,.12); color: #8fb8ff;
+}
+.rp-ph-hd .dist { margin-left: auto; font-size: 10px; color: var(--mu); }
+
+.rp-rows { padding: 4px 0; }
+.rp-row {
+  display: flex; align-items: center; gap: 10px;
+  padding: 5px 14px; font-size: 11.5px;
+}
+.rp-row:hover { background: rgba(255,255,255,.02); }
+.rp-row .tag {
+  font: 600 9.5px ui-monospace, monospace; color: var(--mu);
+  min-width: 30px; flex: none;
+}
+.rp-row .nm { color: var(--tx); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rp-row .acts { display: flex; gap: 4px; flex: none; }
+.rp-row .act {
+  font-size: 9.5px; padding: 1px 7px; border-radius: 4px;
+  background: rgba(74,158,255,.1); color: #7fbaff;
+  border: 1px solid rgba(74,158,255,.2);
+}
+.rp-row .role { font-size: 10px; color: var(--di); min-width: 32px; text-align: right; flex: none; }
+.rp-row .prim {
+  font-size: 9px; padding: 0 5px; border-radius: 3px;
+  background: rgba(232,162,58,.16); color: #e8c878; flex: none;
+}
+
+.rp-note {
+  padding: 14px 16px; border-radius: 11px;
+  background: rgba(74,158,255,.04);
+  border: 1px solid rgba(74,158,255,.15);
+}
+.rp-note .nt { font-size: 12.5px; font-weight: 700; color: var(--tx); margin-bottom: 8px; }
+.rp-note .nd { font-size: 11.5px; color: var(--mu); line-height: 1.8; margin-bottom: 4px; }
+
 </style>
 </head>
 <body data-page="route">
