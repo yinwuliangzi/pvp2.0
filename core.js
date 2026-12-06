@@ -105,19 +105,22 @@
     };
 
     let m = hm, f = hf, rounds = 0;
+    const log = [];
     while (m > EPS && f > EPS && rounds < 99) {
       rounds++;
+      let dealtM = 0, dealtF = 0;   // 本回合：我打掉他多少 / 他打掉我多少
       for (const who of order) {
         if (m <= EPS || f <= EPS) break;
-        if (who === 1) f -= hit(dm, M.atkM);
-        else           m -= hit(df, M.atkF);
+        if (who === 1) { const d = hit(dm, M.atkM); f -= d; dealtM += d; }
+        else           { const d = hit(df, M.atkF); m -= d; dealtF += d; }
       }
       if (m > EPS && f > EPS) {          // 状态持续伤害
         m -= M.dotM;
         f -= M.dotF;
       }
+      log.push({ r: rounds, m: Math.max(m, 0), f: Math.max(f, 0), dM: dealtM, dF: dealtF });
     }
-    return { win: m > EPS, m: Math.max(m, 0), f: Math.max(f, 0), fast, rounds };
+    return { win: m > EPS, m: Math.max(m, 0), f: Math.max(f, 0), fast, rounds, log };
   }
 
   /* ========== 4. 换人策略 ========== */
@@ -218,6 +221,70 @@
     }
     const lm = alive(hm).length, lf = alive(hf).length;
     return { steps, hm, hf, win: lm > 0, left: Math.max(lm, lf) };
+  }
+
+  /* ========== 6.5 路径 + 岔路（route） ==========
+   * 主线 = path()，与原来完全一致。
+   * 岔路 = 换一个对方首发再算一条，只保留「结局差异最大」的前 N 条。
+   * opts: { mods, maxForks, keepSameResult }
+   */
+  function route(leadM, leadF, opts) {
+    const o = opts || {};
+    const mods = o.mods;
+    const maxForks = o.maxForks == null ? 3 : o.maxForks;
+
+    const main = path(leadM, leadF, mods);
+    const turnsOf = (steps) => steps.reduce((a, s) => a + (s.rounds || 0), 0);
+    const mainTurns = turnsOf(main.steps);
+
+    const forks = [];
+    if (maxForks > 0) {
+      DATAFOE: for (let k = 0; k < DATA.foe.length; k++) {
+        if (k === leadF) continue;
+        if (DATA.foe[k].n === DATA.foe[leadF].n) continue;
+        let p2;
+        try { p2 = path(leadM, k, mods); } catch (e) { continue; }
+        const t2 = turnsOf(p2.steps);
+        forks.push({
+          kind: 'foe-swap',
+          at: 0,
+          label: '对方首发 ' + DATA.foe[k].n,
+          toLead: k,
+          steps: p2.steps,
+          win: p2.win,
+          left: p2.left,
+          turns: t2,
+          // 代价差（真实量，不编百分比）
+          delta: {
+            win: p2.win === main.win ? null : (main.win ? '胜 → 负' : '负 → 胜'),
+            left: p2.left - main.left,
+            turns: t2 - mainTurns,
+          },
+        });
+      }
+
+      // 排序：先按「结局变化」再按「剩余差」
+      forks.sort(function (a, b) {
+        const aw = a.delta.win ? 1 : 0, bw = b.delta.win ? 1 : 0;
+        if (aw !== bw) return bw - aw;
+        return Math.abs(b.delta.left) - Math.abs(a.delta.left);
+      });
+
+      // 去掉「和主线一样」的
+      const filtered = o.keepSameResult ? forks : forks.filter(function (f) {
+        return f.delta.win || f.delta.left !== 0 || Math.abs(f.delta.turns) >= 2;
+      });
+      forks.length = 0;
+      Array.prototype.push.apply(forks, filtered.slice(0, maxForks));
+    }
+
+    return {
+      steps: main.steps,
+      win: main.win,
+      left: main.left,
+      turns: mainTurns,
+      forks: forks,
+    };
   }
 
   /* ========== 7. 矩阵 ========== */
@@ -350,7 +417,7 @@
     EPS, sum, clamp, sig, alive, mulberry32,
     DEFAULT_DATA, DEFAULT_MODS, STATUS, WEATHER,
     setData, getData, effMods,
-    duel, battle, winRate, path,
+    duel, battle, winRate, path, route,
     classify, matrixCells, leadReport,
     feats, fit, predict, train,
     scoreFoe, scoreMe, bestForFoe, bestForMe

@@ -438,6 +438,128 @@
 .sn.b { color: #f0a08c; }
 .sim-info .win { color: var(--win); }
 .sim-info .lose { color: var(--lose); }
+
+/* ===== 视图切换 ===== */
+.viewtabs { margin-left: auto; display: flex; gap: 4px; }
+.vt {
+  font: 600 12px system-ui; padding: 5px 14px; border-radius: 7px;
+  background: #10141B; border: 1px solid var(--ln); color: var(--mu);
+  cursor: pointer;
+}
+.vt:hover { border-color: #39414F; color: var(--tx); }
+.vt.on { background: #1D2740; border-color: var(--acc); color: #C3CDFF; }
+
+/* ===== 横向对比 ===== */
+.cmp-wrap { background: var(--p); border: 1px solid var(--ln); border-radius: 13px; padding: 14px 16px; }
+.cmp-title { font-size: 14px; font-weight: 800; margin-bottom: 12px; }
+.cmp-title span { font-size: 11px; font-weight: 400; color: var(--di); margin-left: 8px; }
+.cmp-scroll { overflow-x: auto; }
+.cmp-grid { display: grid; gap: 1px; min-width: 760px; }
+
+.cmp-h {
+  font-size: 10.5px; font-weight: 700; color: var(--mu);
+  padding: 7px 10px; background: rgba(255,255,255,.03);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.cmp-h.main { color: #C3CDFF; }
+
+.cmp-lbl {
+  font-size: 10px; color: var(--di); padding: 8px 6px;
+  display: flex; align-items: center;
+}
+
+.cmp-cell {
+  padding: 6px 10px; font-size: 11px;
+  display: flex; flex-direction: column; gap: 2px;
+  background: var(--p2); border-left: 2px solid var(--ln);
+}
+.cmp-cell b { color: var(--tx); font-weight: 600; font-size: 11px; }
+.cmp-cell.win { border-left-color: var(--win); }
+.cmp-cell.lose { border-left-color: var(--lose); }
+.cmp-cell.empty { color: var(--di); align-items: center; justify-content: center; }
+.cmp-cell.res { font-size: 12px; font-weight: 700; padding: 10px; }
+.cmp-cell.res.win { color: #7DDDA8; }
+.cmp-cell.res.lose { color: #F0A08C; }
+.cmp-cell .sm { font-size: 9px; color: var(--di); font-weight: 400; }
+
+.cmp-empty { padding: 30px; text-align: center; color: var(--di); font-size: 12px; }
+
+/* ===== 作战风格条 ===== */
+.stylebar {
+  display: flex; align-items: center; gap: 10px;
+  padding: 9px 13px; margin-bottom: 13px;
+  border-radius: 11px;
+  background: linear-gradient(90deg, rgba(77,107,254,.09), rgba(77,107,254,.02));
+  border: 1px solid rgba(77,107,254,.18);
+}
+.stylebar .sb-lb { font-size: 10.5px; color: var(--di); letter-spacing: .08em; flex: none; }
+.sb-chips { display: flex; gap: 5px; flex-wrap: wrap; }
+.sb-chip {
+  font: 600 11.5px system-ui; padding: 4px 11px; border-radius: 6px;
+  background: rgba(255,255,255,.03); border: 1px solid var(--ln);
+  color: var(--mu); cursor: pointer;
+}
+.sb-chip:hover { border-color: #39414F; color: var(--tx); }
+.sb-chip.on { background: #1D2740; border-color: var(--acc); color: #C3CDFF; }
+.sb-edit {
+  margin-left: auto; font: 600 11px system-ui; padding: 4px 12px;
+  border-radius: 6px; background: transparent; border: 1px solid var(--ln);
+  color: var(--mu); cursor: pointer; flex: none;
+}
+.sb-edit:hover { border-color: var(--acc); color: #C3CDFF; }
+
+/* ===== 风格抽屉 ===== */
+.sdrawer {
+  position: fixed; top: 0; right: 0; bottom: 0; width: 420px;
+  background: #12151C; border-left: 1px solid var(--ln);
+  z-index: 900; overflow-y: auto; padding: 16px 18px;
+  box-shadow: -20px 0 50px rgba(0,0,0,.5);
+}
+.sdr-hd { display: flex; align-items: center; margin-bottom: 16px; }
+.sdr-hd .t { font-size: 14px; font-weight: 800; }
+.sdr-x {
+  margin-left: auto; font: 11px system-ui; padding: 4px 12px;
+  border-radius: 6px; background: transparent; border: 1px solid var(--ln);
+  color: var(--mu); cursor: pointer;
+}
+.sdr-sec { margin-bottom: 20px; }
+.sdr-t { font-size: 10.5px; color: var(--di); letter-spacing: .06em; margin-bottom: 8px; }
+
+.sdr-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+.sdr-card {
+  padding: 9px 11px; border-radius: 8px; cursor: pointer;
+  background: var(--p2); border: 1px solid var(--ln);
+  display: flex; flex-direction: column; gap: 2px;
+}
+.sdr-card:hover { border-color: #39414F; }
+.sdr-card.on { border-color: var(--acc); background: rgba(77,107,254,.09); }
+.sdr-card b { font-size: 12px; color: var(--tx); }
+.sdr-card i { font-size: 9px; font-style: normal; color: var(--acc); }
+.sdr-card span { font-size: 9.5px; color: var(--di); line-height: 1.5; }
+
+.sdr-rules { display: flex; flex-direction: column; gap: 4px; }
+.sdr-rule {
+  display: flex; align-items: center; gap: 8px;
+  padding: 6px 9px; border-radius: 6px;
+  background: var(--p2); border: 1px solid var(--ln); font-size: 10.5px;
+}
+.sdr-rule .pri {
+  font: 700 9px var(--mono); color: var(--gold);
+  background: rgba(242,195,107,.12); padding: 1px 6px; border-radius: 4px; flex: none;
+}
+.sdr-rule .cond { color: var(--mu); flex: 1; }
+.sdr-rule .act { color: #7DDDA8; flex: none; }
+
+.sdr-eff { display: flex; gap: 16px; font-size: 11px; color: var(--mu); }
+.sdr-eff b { color: var(--gold); font-size: 13px; }
+
+.sdr-ft { margin-top: 20px; }
+.sdr-save {
+  width: 100%; font: 600 12px system-ui; padding: 9px;
+  border-radius: 8px; background: #1D2740; border: 1px solid var(--acc);
+  color: #C3CDFF; cursor: pointer;
+}
+.sdr-save:hover { background: #243056; }
 </style>
 </head>
 <body data-page="route">
@@ -445,12 +567,23 @@
   <div class="hd">
     <h1>对局路径</h1>
     <span class="sub">从首发到收尾 · 双方按最优应对推演</span>
+    <div class="viewtabs">
+      <button class="vt on" data-v="main">主线视图</button>
+      <button class="vt" data-v="cmp">横向对比</button>
+    </div>
   </div>
 
+  <div class="stylebar" id="styleBar">
+    <span class="sb-lb">作战风格</span>
+    <div class="sb-chips" id="sbChips"></div>
+    <button class="sb-edit" id="sbEdit">编辑风格</button>
+  </div>
   <div id="lockBar" class="lockbar" hidden></div>
   <div class="sum" id="sum"></div>
   <div class="leadbar"><span class="lb">我方首发</span><div id="leadM" style="display:flex;gap:6px;flex-wrap:wrap"></div></div>
   <div class="leadbar"><span class="lb">对方首发</span><div id="leadF" style="display:flex;gap:6px;flex-wrap:wrap"></div></div>
+  <div id="cmpWrap" style="display:none"></div>
+
   <div class="route">
     <div class="steps" id="steps"></div>
     <div class="side" id="side"></div>
@@ -463,6 +596,7 @@
 
 <script src="core.js"></script>
 <script src="duel-data.js"></script>
+<script src="style-pack.js"></script>
 <script src="duel-nav.js"></script>
 <script src="duel-touch.js"></script>
 <script>
@@ -650,6 +784,200 @@
       '</div>';
     }
   }
+
+  // ===== 作战风格 =====
+  var curStyle = null;
+
+  function initStyle() {
+    if (!window.StylePack) return;
+    curStyle = window.StylePack.load() || window.StylePack.fromPreset('balanced');
+    renderStyleBar();
+    var btn = document.getElementById('sbEdit');
+    if (btn) btn.onclick = openStyleDrawer;
+  }
+
+  function renderStyleBar() {
+    var host = document.getElementById('sbChips');
+    if (!host || !window.StylePack) return;
+    host.innerHTML = '';
+    window.StylePack.PRESETS.forEach(function (pr) {
+      var b = document.createElement('button');
+      b.className = 'sb-chip' + (curStyle && curStyle.id === pr.id ? ' on' : '');
+      b.textContent = pr.name;
+      b.title = pr.desc;
+      b.onclick = function () {
+        curStyle = window.StylePack.fromPreset(pr.id);
+        window.StylePack.save(curStyle);
+        renderStyleBar();
+        render();
+      };
+      host.appendChild(b);
+    });
+  }
+
+  function openStyleDrawer() {
+    if (!window.StylePack) return;
+    var old = document.getElementById('styleDrawer');
+    if (old) old.remove();
+
+    var d = document.createElement('div');
+    d.className = 'sdrawer';
+    d.id = 'styleDrawer';
+
+    var html = '<div class="sdr-hd"><span class="t">编辑作战风格</span>';
+    html += '<button class="sdr-x" id="sdrX">关闭</button></div>';
+
+    // 预设
+    html += '<div class="sdr-sec"><div class="sdr-t">打法人格</div><div class="sdr-grid">';
+    window.StylePack.PRESETS.forEach(function (pr) {
+      var on = curStyle && curStyle.id === pr.id ? ' on' : '';
+      html += '<div class="sdr-card' + on + '" data-p="' + pr.id + '">';
+      html += '<b>' + pr.name + '</b><i>' + pr.short + '</i>';
+      html += '<span>' + pr.desc + '</span>';
+      html += '</div>';
+    });
+    html += '</div></div>';
+
+    // 规则
+    html += '<div class="sdr-sec"><div class="sdr-t">规则（命中按 pri 降序，首个生效）</div>';
+    html += '<div class="sdr-rules">';
+    (curStyle && curStyle.rules || []).forEach(function (r) {
+      html += '<div class="sdr-rule">';
+      html += '<span class="pri">' + r.pri + '</span>';
+      html += '<span class="cond">当 ' + window.StylePack.describeWhen(r.when) + '</span>';
+      html += '<span class="act">→ ' + (window.StylePack.ACTIONS[r.do] || r.do) + '</span>';
+      html += '</div>';
+    });
+    html += '</div></div>';
+
+    // 影响
+    var cmp = window.StylePack.compile(curStyle);
+    html += '<div class="sdr-sec"><div class="sdr-t">影响</div><div class="sdr-eff">';
+    html += '<div>规则数 <b>' + cmp.ruleCount + '</b></div>';
+    html += '<div>岔路上限 <b>' + cmp.maxForks + '</b></div>';
+    html += '<div>与岔路相关 <b>' + cmp.relevant + '</b> 条</div>';
+    html += '</div></div>';
+
+    html += '<div class="sdr-ft"><button class="sdr-save" id="sdrSave">存为风格 → 装配台</button></div>';
+
+    d.innerHTML = html;
+    document.body.appendChild(d);
+
+    document.getElementById('sdrX').onclick = function () { d.remove(); };
+    d.querySelectorAll('.sdr-card').forEach(function (card) {
+      card.onclick = function () {
+        curStyle = window.StylePack.fromPreset(card.getAttribute('data-p'));
+        window.StylePack.save(curStyle);
+        renderStyleBar();
+        d.remove();
+        openStyleDrawer();
+        render();
+      };
+    });
+    document.getElementById('sdrSave').onclick = function () {
+      if (window.StylePack.save(curStyle)) alert('已存为风格（v' + curStyle.v + '），装配台可载入');
+      else alert('保存失败');
+    };
+  }
+
+  // 横向对比：列=路径，行=场次
+  function renderCmp() {
+    var host = document.getElementById('cmpWrap');
+    if (!host) return;
+
+    var main = Core.path(leadM, leadF);
+    var r;
+    try { r = Core.route(leadM, leadF, { maxForks: 3 }); } catch (e) { r = null; }
+
+    // 路径集合：主线 + 岔路
+    var paths = [{ name: '主线', p: main, isMain: true }];
+    if (r && r.forks) {
+      r.forks.forEach(function (f, i) {
+        paths.push({ name: f.label, p: f, isMain: false, delta: f.delta });
+      });
+    }
+
+    if (paths.length < 2) {
+      host.innerHTML = '<div class="cmp-empty">只有一条路径可比</div>';
+      return;
+    }
+
+    // 最大场次数
+    var maxSteps = 0;
+    paths.forEach(function (x) { maxSteps = Math.max(maxSteps, x.p.steps.length); });
+
+    var cols = '88px repeat(' + paths.length + ', minmax(158px, 1fr))';
+    var html = '<div class="cmp-wrap">';
+    html += '<div class="cmp-title">横向对比 <span>列 = 路径 · 行 = 场次</span></div>';
+    html += '<div class="cmp-scroll"><div class="cmp-grid" style="grid-template-columns:' + cols + '">';
+
+    // 表头
+    html += '<div class="cmp-h">路径</div>';
+    paths.forEach(function (x) {
+      var cls = x.isMain ? 'main' : '';
+      html += '<div class="cmp-h ' + cls + '">' + x.name + '</div>';
+    });
+
+    // 每场一行
+    for (var k = 0; k < maxSteps; k++) {
+      html += '<div class="cmp-lbl">第 ' + (k + 1) + ' 场</div>';
+      paths.forEach(function (x) {
+        var s = x.p.steps[k];
+        if (!s) {
+          html += '<div class="cmp-cell empty">—</div>';
+          return;
+        }
+        var myN = D.my[s.i] ? D.my[s.i].n : '?';
+        var foeN = D.foe[s.j] ? D.foe[s.j].n : '?';
+        var cls = s.win ? 'win' : 'lose';
+        html += '<div class="cmp-cell ' + cls + '">';
+        html += '<b>' + myN + '</b> vs <b>' + foeN + '</b>';
+        html += '<span class="sm">' + (s.win ? '胜' : '负') + ' · ' + s.rounds + ' 回合 · ' +
+          Math.round(s.bm * 100) + '→' + Math.round(s.am * 100) + '%</span>';
+        html += '</div>';
+      });
+    }
+
+    // 结局行
+    html += '<div class="cmp-lbl">结局</div>';
+    paths.forEach(function (x) {
+      var cls = x.p.win ? 'win' : 'lose';
+      html += '<div class="cmp-cell res ' + cls + '">';
+      html += (x.p.win ? '胜' : '负') + ' · 剩 ' + x.p.left + ' 只';
+      if (x.delta) {
+        var d = [];
+        if (x.delta.win) d.push(x.delta.win);
+        if (x.delta.left) d.push('剩 ' + (x.delta.left > 0 ? '+' : '') + x.delta.left);
+        if (x.delta.turns) d.push((x.delta.turns > 0 ? '多 ' : '少 ') + Math.abs(x.delta.turns) + ' 回合');
+        if (d.length) html += '<span class="sm">' + d.join(' · ') + '</span>';
+      }
+      html += '</div>';
+    });
+
+    html += '</div></div></div>';
+    host.innerHTML = html;
+  }
+
+  function setView(v) {
+    var mainEl = document.querySelector('.route');
+    var simEl = document.getElementById('simWrap');
+    var cmpEl = document.getElementById('cmpWrap');
+    var isCmp = v === 'cmp';
+    if (mainEl) mainEl.style.display = isCmp ? 'none' : '';
+    if (simEl) simEl.style.display = isCmp ? 'none' : '';
+    if (cmpEl) cmpEl.style.display = isCmp ? '' : 'none';
+    document.querySelectorAll('.vt').forEach(function (b) {
+      b.classList.toggle('on', b.getAttribute('data-v') === v);
+    });
+    if (isCmp) renderCmp();
+  }
+
+  // ---- 启动 ----
+  initStyle();
+
+  document.querySelectorAll('.vt').forEach(function (b) {
+    b.addEventListener('click', function () { setView(b.getAttribute('data-v')); });
+  });
 
   function render() {
     D = Core.getData();   // 计算器数据可能已更新

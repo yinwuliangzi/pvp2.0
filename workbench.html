@@ -2395,6 +2395,43 @@ pre.code {
   margin-top: 6px; font: 600 11px var(--mono);
   color: #f0a08c; padding-left: 2px;
 }
+
+
+/* ---- 作战风格条（从对局路径带来） ---- */
+.pb-stylebar {
+  display: flex; align-items: center; gap: 9px;
+  padding: 8px 13px; margin-bottom: 11px;
+  border-radius: 10px;
+  background: linear-gradient(90deg, rgba(77,107,254,.09), rgba(77,107,254,.02));
+  border: 1px solid rgba(77,107,254,.18);
+}
+.pb-stylebar .k { font-size: 10px; color: var(--di, #5C636F); letter-spacing: .08em; }
+.pb-stylebar b { font-size: 12.5px; color: #C3CDFF; font-weight: 700; }
+.pb-stylebar .v { font-size: 10px; color: var(--di, #5C636F); }
+.pb-stylebtn {
+  margin-left: auto; font: 600 10.5px system-ui; padding: 3px 11px;
+  border-radius: 6px; background: transparent; border: 1px solid var(--ln, #262C38);
+  color: var(--mu, #8A8F98); cursor: pointer;
+}
+.pb-stylebtn:hover { border-color: #4D6BFE; color: #C3CDFF; }
+
+.pb-stylerules {
+  display: flex; flex-direction: column; gap: 4px;
+  margin: -4px 0 11px; padding: 0 2px;
+}
+.pb-stylerow {
+  display: flex; align-items: center; gap: 8px;
+  padding: 5px 10px; border-radius: 6px;
+  background: #161A21; border: 1px solid #262C38;
+  font-size: 10.5px;
+}
+.pb-stylerow .pri {
+  font: 700 9px ui-monospace, monospace; color: #F2C36B;
+  background: rgba(242,195,107,.12); padding: 1px 6px; border-radius: 4px; flex: none;
+}
+.pb-stylerow .cond { color: var(--mu, #8A8F98); flex: 1; }
+.pb-stylerow .act { color: #7DDDA8; flex: none; }
+.pb-stylerow .note { color: var(--di, #5C636F); font-size: 9.5px; }
 </style>
 </head>
 <body>
@@ -7677,47 +7714,56 @@ function sortedPhases() {
     .sort((a, b) => (a.from ?? 999) - (b.from ?? 999));
 }
 
+
+// 作战风格（从对局路径带过来，只读）
+function renderStyleBridge(host) {
+  if (!window.StyleBridge) return;
+  const s = window.StyleBridge.summary();
+  if (!s) return;
+
+  const bar = el('div', 'pb-stylebar');
+  bar.append(el('span', 'k', '作战风格'));
+  const b = el('b', '', s.name);
+  bar.append(b);
+  bar.append(el('span', 'v', 'v' + s.v + ' · ' + s.rules + ' 条规则'));
+
+  const btn = el('button', 'pb-stylebtn', '查看规则');
+  const box = el('div', 'pb-stylerules');
+  box.style.display = 'none';
+  btn.onclick = () => {
+    if (box.dataset.done) {
+      box.style.display = box.style.display === 'none' ? '' : 'none';
+      return;
+    }
+    box.dataset.done = '1';
+    const hints = window.StyleBridge.hints();
+    hints.forEach(h => {
+      const r = el('div', 'pb-stylerow');
+      r.append(el('span', 'pri', String(h.pri)));
+      r.append(el('span', 'cond', h.cond || '—'));
+      r.append(el('span', 'act', h.act));
+      if (h.note) r.append(el('span', 'note', h.note));
+      box.append(r);
+    });
+    box.style.display = '';
+  };
+  bar.append(btn);
+  host.append(bar);
+  host.append(box);
+}
+
 function renderPlaybook() {
   // 作战手册：不再用泳道格子，改成按阶段往下写的文档
   const host = $('#playbook');
   if (!host) return;
   host.innerHTML = '';
 
-  // ---- 顶部：我方手册 / 对手路径 ----
-  const sideBar = el('div', 'pb-sideswitch');
-  const mkBtn = (key, label) => {
-    const b = el('button', 'pb-side' + (S.sideView === key ? ' on' : ''), label);
-    b.onclick = () => {
-      S.sideView = key;
-      renderPlaybook();
-    };
-    return b;
-  };
-  sideBar.append(mkBtn('me', '我方手册'));
-  sideBar.append(mkBtn('paths', '对手路径'));
-  sideBar.append(el('span', 'pb-side-hint',
-    S.sideView === 'paths'
-      ? '枚举对手所有可能的打法组合（按角色序列聚类）'
-      : '按当前装配图执行'));
-  host.append(sideBar);
-
-  // ---- 对手路径视图 ----
-  if (S.sideView === 'paths') {
-    if (typeof window.__bxPathsPanel === 'function') {
-      const wrap = el('div', 'pb-paths');
-      wrap.append(window.__bxPathsPanel());
-      host.append(wrap);
-    } else {
-      host.append(el('div', 'pb-empty', '路径枚举模块未加载。'));
-    }
-    renderSlotBar(S.lastSim);
-    renderTimeline(S.lastSim);
-    return;
-  }
-
   let scx = null;
   try { scx = strategyContext(); } catch { /* 数据缺就退化成结构视图 */ }
   renderStateBar(scx || {});
+
+  // ---- 从对局路径带来的作战风格 ----
+  renderStyleBridge(host);
 
   if (!scx?.mePet || !scx?.foePet) {
     host.append(el('div', 'pb-empty', '先在上方选好双方精灵。'));
@@ -7745,6 +7791,7 @@ function renderPlaybook() {
   renderSlotBar(S.lastSim);
   renderTimeline(S.lastSim);
 }
+  window.renderPlaybook = renderPlaybook;
 
 /** 渲染一个阶段的作战手册 */
 function renderPhaseSection(pb, phase) {
@@ -10055,6 +10102,10 @@ function boot() {
   else setStatus(`${v.errors.length} 个错误`, 'err');
 }
 
+  // 供外部触发重渲染（调试 / 跨页同步）
+  window.renderPlaybook = renderPlaybook;
+  window.renderAll = renderAll;
+
 boot();
 
 
@@ -11348,6 +11399,49 @@ function bxShowCode(code) {
 window.__bx = function () {
   return { seq: BX.seq, status: BX.STATUS, chain: bxChain(), risk: bxRisk(bxChain()) };
 };
+
+
+/* style-bridge.js · 装配台侧的风格读取
+ * 与 route.html 共享 localStorage['luoke.style.pack']
+ * 只读，不改写对方结构。
+ */
+(function () {
+  var KEY = 'luoke.style.pack';
+
+  function load() {
+    try {
+      var raw = localStorage.getItem(KEY);
+      if (!raw) return null;
+      var d = JSON.parse(raw);
+      return (d && Array.isArray(d.rules)) ? d : null;
+    } catch (e) { return null; }
+  }
+
+  function summary() {
+    var p = load();
+    if (!p) return null;
+    return {
+      id: p.id,
+      name: p.name,
+      v: p.v || 0,
+      rules: p.rules.length,
+      at: p.at || 0,
+    };
+  }
+
+  /** 把规则翻译成「装配台能显示的提示」 */
+  function hints() {
+    var p = load();
+    if (!p) return [];
+    return p.rules.map(function (r) {
+      var cond = [];
+      if (r.when) Object.keys(r.when).forEach(function (k) { cond.push(k + '=' + r.when[k]); });
+      return { pri: r.pri, cond: cond.join(' 且 '), act: r.do, note: r.note || '' };
+    }).sort(function (a, b) { return b.pri - a.pri; });
+  }
+
+  window.StyleBridge = { KEY: KEY, load: load, summary: summary, hints: hints };
+})();
 
 </script>
 </body>
