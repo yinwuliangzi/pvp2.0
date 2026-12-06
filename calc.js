@@ -1651,8 +1651,8 @@
             if (d2 > best) best = d2;
           });
           var dv = stateDelta(dmg >= hpNow, myHpLeft - best, best, (Number(state.mine.energy) || 0) - costOf("mine", sk));
-          return "<div class='mcard-note preview'>↩ 推测：" + opponentLean(hpNow - dmg) +
-            "</div><div class='mcard-note preview " + (dv > 0 ? "good" : dv < 0 ? "bad" : "") + "'>📊 局面 " + (dv > 0 ? "+" : "") + dv + "</div>";
+          // 「对手推测」已在右侧详情里完整列出（含全部技能 + 概率），这里不再重复
+          return "<div class='mcard-note preview " + (dv > 0 ? "good" : dv < 0 ? "bad" : "") + "'>📊 局面 " + (dv > 0 ? "+" : "") + dv + "</div>";
         })() : "") +
         "</div>";
     });
