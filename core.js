@@ -252,6 +252,71 @@
     return { steps, hm, hf, win: lm > 0, left: Math.max(lm, lf) };
   }
 
+  /* ========== 6.4 技能级逐回合模拟（simDuel） ==========
+   * 用 T 表反推每击伤害，再按技能威力比例缩放。
+   * 规则：每回合双方各选「能量够的最高威力技能」，同时结算。
+   * 这是「最优走法」的一条线，不是所有可能。
+   */
+  function pickSkill(skills, energy) {
+    if (!skills || !skills.length) return null;
+    const usable = skills.filter(s => (s.c || 0) <= energy);
+    if (!usable.length) return null;
+    return usable[0];   // 调用方保证已按威力降序
+  }
+
+  function simDuel(ai, aj, opt) {
+    const o = opt || {};
+    const A = DATA.my[ai], B = DATA.foe[aj];
+    if (!A || !B || !A.skills || !B.skills) return null;
+    const T = DATA.T && DATA.T[ai] && DATA.T[ai][aj];
+    if (!T) return null;
+
+    const bestA = A.skills[0], bestB = B.skills[0];
+    const hpA = Number(A.hp) || 0, hpB = Number(B.hp) || 0;
+    if (!hpA || !hpB) return null;
+
+    const dmgA0 = hpB / Math.max(1, T[0]);
+    const dmgB0 = hpA / Math.max(1, T[1]);
+    const scaleA = dmgA0 / Math.max(1, bestA.p);
+    const scaleB = dmgB0 / Math.max(1, bestB.p);
+
+    let ahp = hpA, bhp = hpB;
+    let aen = o.energyStart == null ? 5 : o.energyStart;
+    let ben = aen;
+    const log = [];
+    const maxTurns = o.maxTurns || 15;
+
+    for (let turn = 1; turn <= maxTurns && ahp > 0 && bhp > 0; turn++) {
+      const aS = pickSkill(A.skills, aen);
+      const bS = pickSkill(B.skills, ben);
+
+      let aDmg = 0, bDmg = 0;
+      if (aS) { aen -= (aS.c || 0); aDmg = Math.round(aS.p * scaleA); }
+      if (bS) { ben -= (bS.c || 0); bDmg = Math.round(bS.p * scaleB); }
+
+      bhp = Math.max(0, bhp - aDmg);
+      ahp = Math.max(0, ahp - bDmg);
+      aen = Math.min(10, aen + 2);
+      ben = Math.min(10, ben + 2);
+
+      log.push({
+        t: turn,
+        a: aS ? aS.n : '聚能', aDmg: aDmg,
+        b: bS ? bS.n : '聚能', bDmg: bDmg,
+        ahp: ahp, bhp: bhp, aen: aen, ben: ben,
+      });
+    }
+
+    return {
+      A: { n: A.n, t: A.t, hp: hpA },
+      B: { n: B.n, t: B.t, hp: hpB },
+      log: log,
+      ahp: ahp, bhp: bhp,
+      win: bhp <= 0 && ahp > 0,
+      turns: log.length,
+    };
+  }
+
   /* ========== 6.5 路径 + 岔路（route） ==========
    * 主线 = path()，与原来完全一致。
    * 岔路 = 换一个对方首发再算一条，只保留「结局差异最大」的前 N 条。
@@ -447,7 +512,7 @@
     EPS, sum, clamp, sig, alive, mulberry32,
     DEFAULT_DATA, DEFAULT_MODS, STATUS, WEATHER,
     setData, getData, effMods,
-    duel, battle, winRate, path, route,
+    duel, battle, winRate, path, route, simDuel,
     classify, matrixCells, leadReport,
     feats, fit, predict, train,
     scoreFoe, scoreMe, bestForFoe, bestForMe

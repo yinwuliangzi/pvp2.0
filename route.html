@@ -603,6 +603,13 @@
 .sdr-preds th { text-align: left; padding: 3px 6px; color: var(--di); font-size: 9px; border-bottom: 1px solid var(--ln); }
 .sdr-preds td { padding: 3px 6px; color: var(--mu); border-bottom: 1px solid rgba(255,255,255,.03); }
 .sdr-preds code { font-size: 9.5px; color: #9fc4ff; background: rgba(255,255,255,.05); padding: 0 4px; border-radius: 3px; }
+
+.fold-note {
+  margin-top: 14px; padding: 9px 14px; border-radius: 8px;
+  background: rgba(255,255,255,.02); border: 1px solid var(--ln);
+  font-size: 10.5px; color: var(--di); text-align: center;
+}
+.fold-note b { color: var(--gold); }
 </style>
 </head>
 <body data-page="route">
@@ -656,62 +663,12 @@
 
 
   
-  function pickSkill(skills, energy) {
-    if (!skills || !skills.length) return null;
-    var usable = skills.filter(function (s) { return (s.c || 0) <= energy; });
-    if (!usable.length) return null;
-    return usable[0]; // 已按威力降序
-  }
-
-  function simDuel(ai, aj) {
-    var A = D.my[ai], B = D.foe[aj];
-    if (!A || !B || !A.skills || !B.skills) return null;
-    var T = D.T && D.T[ai] && D.T[ai][aj];
-    if (!T) return null;
-
-    // 用 T 反推「最优技能」的每击伤害，其他技能按威力比例缩放
-    var bestA = A.skills[0], bestB = B.skills[0];
-    var dmgA0 = B.hp / Math.max(1, T[0]);   // 我打对方的每击（最优技能）
-    var dmgB0 = A.hp / Math.max(1, T[1]);   // 对方打我的每击
-    var scaleA = dmgA0 / Math.max(1, bestA.p);
-    var scaleB = dmgB0 / Math.max(1, bestB.p);
-
-    var ahp = A.hp, bhp = B.hp;
-    var aen = 5, ben = 5;
-    var log = [];
-
-    for (var t = 1; t <= 15 && ahp > 0 && bhp > 0; t++) {
-      var aS = pickSkill(A.skills, aen);
-      var bS = pickSkill(B.skills, ben);
-
-      var aDmg = 0, bDmg = 0;
-      if (aS) { aen -= (aS.c || 0); aDmg = Math.round(aS.p * scaleA); }
-      if (bS) { ben -= (bS.c || 0); bDmg = Math.round(bS.p * scaleB); }
-
-      // 双方同时出手
-      bhp = Math.max(0, bhp - aDmg);
-      ahp = Math.max(0, ahp - bDmg);
-      aen = Math.min(10, aen + 2);
-      ben = Math.min(10, ben + 2);
-
-      log.push({
-        t: t,
-        a: aS ? aS.n : '聚能', aDmg: aDmg,
-        b: bS ? bS.n : '聚能', bDmg: bDmg,
-        ahp: ahp, bhp: bhp,
-        aen: aen, ben: ben
-      });
-      if (ahp <= 0 || bhp <= 0) break;
-    }
-    return { A: A, B: B, log: log, ahp: ahp, bhp: bhp };
-  }
-
   function renderSim() {
     var host = document.getElementById('simWrap');
     if (!host) return;
 
     var sim = null;
-    try { sim = simDuel(leadM, leadF); } catch (e) {}
+    try { sim = Core.simDuel(leadM, leadF); } catch (e) {}
 
     if (!sim) {
       host.innerHTML = '<div class="sim-wrap"><div class="sim-hd"><span class="t">技能级模拟</span></div>' +
@@ -761,6 +718,7 @@
   function renderSteps(p) {
     // 为每场算岔路（换成不让这场白给的走法）
     var forkCache = {};
+    var forkTargets = {};   // 岔路对应的 { kind:'me'|'foe', idx }
     p.steps.forEach(function (s, k) {
       var list = [];
       try {
@@ -776,6 +734,8 @@
             if (hf[j2] <= 0) return;
             var d = Core.duel(s.i, j2, hm[s.i], hf[j2]);
             if (d.win !== s.win || Math.abs(d.rounds - s.rounds) >= 2) {
+              if (!forkTargets[k]) forkTargets[k] = [];
+              forkTargets[k].push({ kind: 'foe', idx: j2 });
               list.push({
                 tag: '对手走法',
                 title: '对方换 ' + ft.n + ' 上场',
@@ -791,6 +751,8 @@
             if (hm[i2] <= 0) return;
             var d2 = Core.duel(i2, s.j, hm[i2], hf[s.j]);
             if (d2.win !== s.win || Math.abs(d2.rounds - s.rounds) >= 2) {
+              if (!forkTargets[k]) forkTargets[k] = [];
+              forkTargets[k].push({ kind: 'me', idx: i2 });
               list.push({
                 tag: '我方走法',
                 title: '我方换 ' + mt.n + ' 上场',
@@ -902,7 +864,9 @@
           html += '<div class="fk-hd"><span class="fk-tag">' + (fk.tag || '对手走法') + '</span>';
           html += '<b>' + fk.title + '</b></div>';
           html += '<div class="fk-desc">' + fk.desc + '</div>';
-          html += '<div class="fk-acts"><button class="fk-btn">设为当前路径</button></div>';
+          html += '<div class="fk-acts">';
+          html += '<button class="fk-btn" data-setfork="' + k + '" data-fk="' + fi + '">设为当前路径</button>';
+          html += '</div>';
           html += '</div>';
         });
       } else {
@@ -912,6 +876,20 @@
 
       html += '</div>';
     });
+    // 底部：其余走法已折叠
+    try {
+      var allForks = 0;
+      Object.keys(forkCache).forEach(function (k) { allForks += forkCache[k].length; });
+      var totalCombos = D.my.length * D.foe.length;
+      var shown = p.steps.length;
+      if (totalCombos > shown) {
+        html += '<div class="fold-note">' +
+          '其余走法已折叠 · 另有 <b>' + (totalCombos - shown) + '</b> 种开局对位未展开，' +
+          '按当前风格（' + (curStyle ? curStyle.name : '默认') + '）判定为「不值得预先查看」' +
+        '</div>';
+      }
+    } catch (e) {}
+
     document.getElementById('steps').innerHTML = html;
     if (window.__foldInit) window.__foldInit();
 
@@ -1233,6 +1211,22 @@
   }
 
   // 折叠交互
+  window.__forkInit = function () {
+    document.querySelectorAll('[data-setfork]').forEach(function (b) {
+      if (b.dataset.bound) return;
+      b.dataset.bound = '1';
+      b.onclick = function () {
+        var k = Number(b.getAttribute('data-setfork'));
+        var fi = Number(b.getAttribute('data-fk'));
+        var fk = forkTargets[k] && forkTargets[k][fi];
+        if (!fk) return;
+        if (fk.kind === 'me') leadM = fk.idx;
+        else leadF = fk.idx;
+        render();
+      };
+    });
+  };
+
   window.__foldInit = function () {
     document.querySelectorAll('.fold-btn').forEach(function (b) {
       if (b.dataset.bound) return;
