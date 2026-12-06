@@ -170,6 +170,47 @@
 .mx td.even b { color: #E8C878; }
 .mx td.na { color: var(--di); }
 
+
+/* 路径图 */
+.fl-wrap { background: var(--p); border: 1px solid var(--ln); border-radius: 12px; padding: 14px 16px; overflow-x: auto; }
+.fl-title { font-size: 13px; font-weight: 700; margin-bottom: 12px; }
+.fl-title span { font-size: 11px; font-weight: 400; color: var(--di); margin-left: 8px; }
+.fl-track { display: flex; align-items: center; gap: 0; min-width: max-content; padding: 4px 0; }
+
+.fl-node {
+  flex: none; min-width: 88px; padding: 7px 12px;
+  border-radius: 9px; text-align: center;
+  background: rgba(74,158,255,.1); border: 1px solid rgba(74,158,255,.28);
+}
+.fl-node b { display: block; font-size: 12px; color: #9fc4ff; white-space: nowrap; }
+.fl-node i { display: block; font-size: 9.5px; font-style: normal; color: var(--di); margin-top: 1px; }
+.fl-node.start { background: rgba(47,191,113,.1); border-color: rgba(47,191,113,.3); }
+.fl-node.start b { color: #8ee0b4; }
+.fl-node.foe { background: rgba(224,99,74,.1); border-color: rgba(224,99,74,.3); }
+.fl-node.foe b { color: #f0a08c; }
+.fl-node.foe.dead { opacity: .35; text-decoration: line-through; }
+
+.fl-edge {
+  flex: none; display: flex; flex-direction: column; align-items: center;
+  padding: 0 6px; min-width: 64px;
+}
+.fl-edge .arrow { font-size: 15px; line-height: 1; }
+.fl-edge .lbl { font-size: 9px; margin-top: 2px; white-space: nowrap; }
+.fl-edge.win .arrow, .fl-edge.win .lbl { color: #7DDDA8; }
+.fl-edge.lose .arrow, .fl-edge.lose .lbl { color: #F0A08C; }
+
+.fl-change {
+  flex: none; display: flex; flex-direction: column; align-items: center;
+  padding: 0 8px; min-width: 72px;
+}
+.fl-change .ch-lbl { font-size: 9px; color: var(--di); }
+.fl-change .ch-in {
+  font-size: 10.5px; font-weight: 600; margin-top: 2px;
+  padding: 1px 8px; border-radius: 4px;
+}
+.fl-change.foe .ch-in { background: rgba(224,99,74,.16); color: #f0a08c; }
+.fl-change.me .ch-in { background: rgba(47,191,113,.16); color: #8ee0b4; }
+
 </style>
 </head>
 <body data-page="route">
@@ -184,6 +225,7 @@
   <div class="leadbar"><span class="lb">我方首发</span><div id="leadM" style="display:flex;gap:6px;flex-wrap:wrap"></div></div>
   <div class="leadbar"><span class="lb">对方首发</span><div id="leadF" style="display:flex;gap:6px;flex-wrap:wrap"></div></div>
 
+  <div id="flowWrap" style="margin:16px 0"></div>
   <div id="matrixWrap" style="margin:16px 0"></div>
 
   <div class="route">
@@ -210,6 +252,51 @@
 
 
   // 对位矩阵：6×6，每格「我几击 / 他几击」
+
+  // 路径图：把整局的精灵流动画成横向链路
+  function renderFlow(p) {
+    var host = document.getElementById('flowWrap');
+    if (!host) return;
+    if (!p.steps.length) { host.innerHTML = ''; return; }
+
+    var html = '<div class="fl-wrap">';
+    html += '<div class="fl-title">路径图 <span>首发 → 逐场对位 → 换人收尾</span></div>';
+    html += '<div class="fl-track">';
+
+    p.steps.forEach(function (s, k) {
+      if (k === 0) {
+        // 起点：我方首发
+        html += '<div class="fl-node start"><b>' + D.my[s.i].n + '</b><i>' + D.my[s.i].t + '</i></div>';
+      }
+      // 战斗箭头
+      html += '<div class="fl-edge ' + (s.win ? 'win' : 'lose') + '">' +
+        '<span class="arrow">→</span>' +
+        '<span class="lbl">' + (s.win ? '胜' : '负') + ' · ' + s.rounds + '回合</span>' +
+      '</div>';
+      // 对手节点
+      html += '<div class="fl-node foe' + (s.win ? ' dead' : '') + '">' +
+        '<b>' + D.foe[s.j].n + '</b><i>' + D.foe[s.j].t + '</i></div>';
+
+      // 换人
+      if (s.link) {
+        var byFoe = s.link.side === 'foe';
+        html += '<div class="fl-change ' + (byFoe ? 'foe' : 'me') + '">' +
+          '<span class="ch-lbl">' + (byFoe ? '对方换' : '我方换') + '</span>' +
+          '<span class="ch-in">' + s.link.in + '</span>' +
+        '</div>';
+        if (byFoe) {
+          // 对方换上的人成为下一个对手节点（已由下一步渲染）
+        } else {
+          // 我方换上的人
+          html += '<div class="fl-node start"><b>' + s.link.in + '</b><i>换上</i></div>';
+        }
+      }
+    });
+
+    html += '</div></div>';
+    host.innerHTML = html;
+  }
+
   function renderMatrix() {
     var host = document.getElementById('matrixWrap');
     if (!host) return;
@@ -249,6 +336,7 @@
     renderSum(p);
     renderSteps(p);
     renderSide(p);
+    renderFlow(p);
     renderMatrix();
   }
 
