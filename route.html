@@ -280,6 +280,20 @@
   flex: none; display: grid; place-items: center;
   width: 28px; font-size: 14px; color: var(--di);
 }
+
+.fl-adv {
+  font-size: 10px; padding: 3px 8px; border-radius: 5px;
+  margin: 6px 0 2px; text-align: center; font-weight: 600;
+}
+.fl-adv.good { background: rgba(47,191,113,.16); color: #7DDDA8; }
+.fl-adv.ok   { background: rgba(232,162,58,.16); color: #E8C878; }
+.fl-adv.bad  { background: rgba(224,99,74,.18); color: #F0A08C; }
+
+.fl-key {
+  font-size: 11.5px; padding: 8px 14px; border-radius: 8px;
+  background: rgba(232,162,58,.08); border: 1px solid rgba(232,162,58,.22);
+  color: #E8C878; margin-bottom: 12px; line-height: 1.6;
+}
 </style>
 </head>
 <body data-page="route">
@@ -327,8 +341,28 @@
     if (!host) return;
     if (!p.steps.length) { host.innerHTML = ''; return; }
 
+    // 先扫一遍，找「最该换人」的那一场
+    var worst = -1, worstWhy = '';
+    p.steps.forEach(function (s, k) {
+      try {
+        var mh = D.T[s.i][s.j][0], fh = D.T[s.i][s.j][1];
+        if (!s.win && worst < 0 && (s.bm < 0.6 || mh >= fh + 2)) {
+          worst = k;
+          worstWhy = (s.bm < 0.6 ? '血量只剩 ' + Math.round(s.bm * 100) + '%' : '击数差 ' + (mh - fh));
+        }
+      } catch (e) {}
+    });
+
     var html = '<div class="fl-wrap">';
     html += '<div class="fl-title">对局路径 <span>首发 → 逐场对位 → 换人收尾</span></div>';
+
+    if (worst >= 0) {
+      var ws = p.steps[worst];
+      html += '<div class="fl-key">⚑ 关键：第 ' + (worst + 1) + ' 场（' +
+        D.my[ws.i].n + ' vs ' + D.foe[ws.j].n + '）是坑 —— ' + worstWhy +
+        '，建议第 ' + worst + ' 场打完就换人</div>';
+    }
+
     html += '<div class="fl-track">';
 
     p.steps.forEach(function (s, k) {
@@ -363,6 +397,23 @@
       html += '<div class="hpbar"><i style="width:' + foA + '%"></i></div>';
       html += '<div class="hpt">' + foB + '% → ' + foA + '%</div>';
       html += '</div>';
+
+      // 这一手的建议
+      var adv = '', advCls = '';
+      try {
+        var mh = D.T[s.i][s.j][0], fh = D.T[s.i][s.j][1];
+        if (s.win) {
+          if (mh < fh) { adv = '稳赢 · 直接打'; advCls = 'good'; }
+          else { adv = '险胜 · 打完就换'; advCls = 'ok'; }
+        } else {
+          if (s.bm < 0.6) { adv = '血不够 · 别送，早换'; advCls = 'bad'; }
+          else if (mh >= fh + 2) { adv = '打不过 · 该换人'; advCls = 'bad'; }
+          else { adv = '五五开 · 拼先手'; advCls = 'ok'; }
+        }
+      } catch (e) {}
+      if (adv) {
+        html += '<div class="fl-adv ' + advCls + '">' + adv + '</div>';
+      }
 
       // 换人
       if (s.link) {
