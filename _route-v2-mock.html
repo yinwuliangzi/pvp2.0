@@ -1,0 +1,826 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>对局路径 v2 · UI 原型</title>
+<style>
+:root{
+  --bg:#0F1115; --p:#161A21; --p2:#1B202A; --ln:#262C38;
+  --tx:#D6D8DC; --mu:#8A8F98; --di:#5C636F;
+  --acc:#4D6BFE; --win:#2FBF71; --lose:#E0634A;
+  --warn:#E8A23A; --gold:#F2C36B;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--tx)}
+body{font:13.5px/1.65 "PingFang SC","Microsoft YaHei",system-ui,sans-serif;padding-bottom:60px}
+.mono{font-family:ui-monospace,SFMono-Regular,Consolas,monospace}
+
+.nav{position:sticky;top:0;z-index:40;display:flex;align-items:center;gap:16px;padding:11px 22px;
+  background:rgba(15,17,21,.94);backdrop-filter:blur(10px);border-bottom:1px solid var(--ln)}
+.nav .brand{font-size:15px;font-weight:800}
+.nav .tabs{display:flex;gap:7px}
+.nav .tab{display:flex;flex-direction:column;gap:1px;padding:6px 14px;border-radius:9px;
+  border:1px solid var(--ln);background:var(--p);color:var(--mu);text-decoration:none}
+.nav .tab b{font-size:12.5px;font-weight:700}
+.nav .tab i{font-style:normal;font-size:10px;color:var(--di)}
+.nav .tab.on{background:#1D2740;border-color:var(--acc);color:#C3CDFF}
+.nav .tab.on i{color:#8FA0E8}
+.nav .proto{margin-left:auto;font-size:10.5px;color:var(--warn);border:1px solid #4A3A1E;
+  background:rgba(232,162,58,.08);padding:2px 9px;border-radius:6px}
+
+.wrap{max-width:1240px;margin:0 auto;padding:18px 22px 0}
+.hd{display:flex;align-items:baseline;gap:12px;margin:2px 0 13px;flex-wrap:wrap}
+.hd h1{font-size:20px;margin:0;font-weight:800}
+.hd .sub{font-size:12px;color:var(--mu)}
+.viewtabs{margin-left:auto;display:flex;background:#10141B;border:1px solid var(--ln);border-radius:9px;padding:2px}
+.viewtabs button{font:inherit;font-size:11.5px;padding:4px 14px;border-radius:7px;cursor:pointer;
+  background:none;border:0;color:var(--mu)}
+.viewtabs button.on{background:#1D2740;color:#C3CDFF;font-weight:700}
+
+.stylebar{display:flex;align-items:center;gap:7px;flex-wrap:wrap;
+  background:linear-gradient(90deg,rgba(77,107,254,.09),rgba(77,107,254,.02));
+  border:1px solid #283353;border-radius:11px;padding:9px 13px;margin-bottom:9px}
+.stylebar .lbl{font-size:11px;color:#8FA0E8;min-width:54px}
+.chip{font:inherit;font-size:11.5px;padding:3px 11px;border-radius:7px;cursor:pointer;
+  background:#10141B;border:1px solid var(--ln);color:var(--mu)}
+.chip:hover{border-color:#39414F;color:var(--tx)}
+.chip.on{background:#1D2740;border-color:var(--acc);color:#C3CDFF;font-weight:700}
+.chip.new{border-style:dashed;color:var(--di)}
+.sb-impact{margin-left:auto;font-size:11px;color:var(--mu);white-space:nowrap}
+.sb-impact b{color:#7DDDA8}
+.sb-impact s{color:var(--di)}
+.sb-edit{font:inherit;font-size:11.5px;padding:3px 11px;border-radius:7px;cursor:pointer;
+  background:#1D2740;border:1px solid var(--acc);color:#C3CDFF;font-weight:600}
+
+.sum{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:13px}
+.sum .c{background:var(--p);border:1px solid var(--ln);border-radius:11px;padding:10px 13px}
+.sum .k{font-size:11px;color:var(--di);margin-bottom:4px}
+.sum .v{font-size:15px;font-weight:800}
+.sum .v .u{font-size:11px;font-weight:600;color:var(--mu)}
+.sum .d{font-size:11px;color:var(--mu);margin-top:3px}
+.sum .c.hl{border-color:#4A3A1E;background:#1A1710}
+.sum .c.hl .v{color:var(--gold)}
+
+.leadbar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;background:var(--p);
+  border:1px solid var(--ln);border-radius:11px;padding:8px 13px;margin-bottom:7px}
+.leadbar .lb{font-size:11px;color:var(--di);min-width:58px}
+.lb-btn{font:inherit;font-size:11.5px;padding:3px 10px;border-radius:7px;cursor:pointer;
+  background:#10141B;border:1px solid var(--ln);color:var(--mu)}
+.lb-btn:hover{border-color:#39414F;color:var(--tx)}
+.lb-btn.on{background:#1D2740;border-color:var(--acc);color:#C3CDFF}
+.lb-btn .n{font-weight:700}
+.lb-btn .s{margin-left:5px;font-size:10px;opacity:.85}
+.lb-btn .s.w{color:#7DDDA8}
+
+.route{display:grid;grid-template-columns:1fr 300px;gap:14px;align-items:start}
+.phase{font-size:11px;color:var(--di);margin:14px 0 7px;display:flex;align-items:center;gap:8px}
+.phase::after{content:'';flex:1;height:1px;background:#20262F}
+
+.step{position:relative;background:var(--p);border:1px solid var(--ln);border-radius:11px;
+  padding:10px 12px;margin-bottom:7px}
+.step.win{border-left:3px solid var(--win)}
+.step.lose{border-left:3px solid var(--lose)}
+.step.even{border-left:3px solid var(--warn)}
+.step .top{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.step .idx{width:20px;height:20px;border-radius:50%;background:#232937;border:1px solid var(--ln);
+  display:grid;place-items:center;font-size:10px;color:var(--mu);flex:0 0 20px}
+.step .who{font-size:12.5px;font-weight:700;white-space:nowrap}
+.step .tp{font-size:10px;color:var(--di)}
+.step .mid{font-size:11px;color:var(--mu);white-space:nowrap}
+.step .res{margin-left:auto;font-size:11px;font-weight:700;padding:1px 8px;border-radius:5px}
+.res.w{background:rgba(47,191,113,.16);color:#7DDDA8}
+.res.l{background:rgba(224,99,74,.16);color:#F0A08C}
+.res.e{background:rgba(232,162,58,.16);color:#E8C878}
+
+.hpb{display:flex;align-items:center;gap:6px;margin-top:6px;font-size:10px;color:var(--di)}
+.hpb .bar{flex:1;height:5px;border-radius:99px;background:#232937;overflow:hidden}
+.hpb .bar i{display:block;height:100%;border-radius:99px}
+.hpb .v{min-width:74px;text-align:right;color:var(--mu);font-size:10px}
+
+.badge{display:inline-block;font-size:10px;padding:0 7px;border-radius:4px;font-weight:700;margin-top:5px}
+.badge.good{background:rgba(47,191,113,.14);color:#7DDDA8}
+.badge.even{background:rgba(232,162,58,.14);color:#E8C878}
+.badge.bad{background:rgba(224,99,74,.14);color:#F0A08C}
+.link{margin-top:6px;font-size:11px;color:var(--mu);padding-left:29px}
+.link b{color:var(--gold);font-weight:600}
+
+.toggles{display:flex;gap:8px;margin:8px 0 0 29px}
+.tg{font:inherit;font-size:10.5px;padding:2px 9px;border-radius:6px;cursor:pointer;
+  background:#10141B;border:1px solid var(--ln);color:var(--mu)}
+.tg:hover{border-color:#39414F;color:var(--tx)}
+.tg.on{background:#1A2030;border-color:#33406A;color:#AFC0FF}
+.tg .c{font-size:9px;opacity:.7;margin-left:4px}
+.tg .c.fk{color:var(--warn);opacity:1}
+
+.turns{margin:8px 0 0 29px;border:1px solid var(--ln);border-radius:9px;overflow:hidden;background:#12161C}
+.tr{display:grid;grid-template-columns:34px 1fr 52px 1fr 52px 74px;gap:8px;
+  padding:4px 10px;font-size:11px;align-items:center;border-bottom:1px solid #1B202A}
+.tr:last-child{border-bottom:0}
+.tr.head{background:#151A22;color:var(--di);font-size:10px}
+.tr .t{color:var(--di);font-size:10px}
+.tr .who-a{color:#8FB6FF}
+.tr .who-b{color:#F0A08C}
+.tr .dmg{color:var(--mu);font-size:10.5px;text-align:right}
+.tr .hp{color:var(--di);font-size:10px;text-align:right}
+.tr.dead{background:rgba(224,99,74,.06)}
+
+.forks{margin:8px 0 0 29px;display:flex;flex-direction:column;gap:6px}
+.fork{border:1px solid #33406A;border-radius:9px;padding:8px 11px;background:rgba(77,107,254,.05)}
+.fork .fhd{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.fork .fk-tag{font-size:9.5px;padding:0 6px;border-radius:4px;background:#1D2740;color:#AFC0FF;font-weight:700}
+.fork .fk-tag.foe{background:rgba(224,99,74,.14);color:#F0A08C}
+.fork .fk-lbl{font-size:11.5px;font-weight:700;color:#C3CDFF}
+.fork .fk-delta{margin-left:auto;font-size:10.5px}
+.fork .fk-delta .up{color:#7DDDA8}
+.fork .fk-delta .dn{color:#F0A08C}
+.fork .fk-why{font-size:10.5px;color:var(--mu);margin-top:3px}
+.fork .fk-acts{display:flex;gap:6px;margin-top:5px}
+.fork .fk-btn{font:inherit;font-size:10px;padding:1px 8px;border-radius:5px;cursor:pointer;
+  background:#10141B;border:1px solid #33406A;color:#AFC0FF}
+.fork .fk-btn:hover{background:#1D2740}
+.fork.folded{border-color:#2A3140;background:rgba(255,255,255,.015);text-align:center;
+  font-size:10.5px;color:var(--di);padding:6px}
+.fork.folded b{color:var(--mu)}
+
+.side .blk{background:var(--p);border:1px solid var(--ln);border-radius:11px;padding:10px 13px;margin-bottom:9px}
+.side .t{font-size:12px;font-weight:700;margin-bottom:7px;display:flex;align-items:center;gap:6px}
+.side .t .n{font-size:9.5px;color:var(--di);font-weight:600}
+.task{display:flex;align-items:center;gap:6px;font-size:11.5px;padding:4px 0;border-bottom:1px dashed #20262F}
+.task:last-child{border-bottom:0}
+.task .n{font-weight:600;white-space:nowrap}
+.task .rl{font-size:10px;color:var(--di)}
+.task .st{margin-left:auto;font-size:10px;color:var(--mu);white-space:nowrap}
+.how{font-size:11.5px;color:var(--mu);line-height:1.8}
+.how b{color:var(--tx)}
+.impact{font-size:11.5px;color:var(--mu);line-height:1.85}
+.impact .row{display:flex;gap:6px}
+.impact .row .k{color:var(--di);min-width:66px}
+.impact .row .v{color:var(--tx)}
+.impact .row .v.g{color:#7DDDA8}
+.writeback{width:100%;font:inherit;font-size:11.5px;font-weight:700;padding:6px;border-radius:8px;
+  cursor:pointer;background:#1D2740;border:1px solid var(--acc);color:#C3CDFF;margin-top:2px}
+.note{font-size:10px;color:var(--di);margin-top:5px;line-height:1.6}
+
+/* ============ 横向对比视图 ============ */
+.cmptop{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.cmptop .lbl{font-size:11px;color:var(--di)}
+.pick{display:flex;align-items:center;gap:6px;font-size:11.5px;padding:4px 10px;border-radius:8px;
+  cursor:pointer;background:#10141B;border:1px solid var(--ln);color:var(--mu);user-select:none}
+.pick:hover{border-color:#39414F}
+.pick.on{border-color:var(--acc);background:#1A2030;color:#C3CDFF}
+.pick .dot{width:7px;height:7px;border-radius:50%;background:#39414F}
+.pick.on .dot{background:var(--acc)}
+.pick .x{font-size:10px;color:var(--di)}
+.cmptop .hint{margin-left:auto;font-size:10.5px;color:var(--di)}
+
+.cmpscroll{overflow-x:auto;border-radius:12px}
+.cmpgrid{display:grid;gap:1px;background:var(--ln);border:1px solid var(--ln);border-radius:11px;
+  overflow:hidden;min-width:760px}
+.cg{background:var(--p);padding:7px 10px;font-size:11px;min-height:44px;
+  display:flex;flex-direction:column;justify-content:center;gap:2px}
+.cg.lab{background:#12161C;color:var(--di);font-size:10.5px;justify-content:center}
+.cg.hd{background:#151A22;min-height:56px}
+.cg.hd .h1{font-size:12px;font-weight:700;display:flex;align-items:center;gap:6px}
+.cg.hd .h2{font-size:10px;color:var(--mu)}
+.cg.hd.main .h1{color:#C3CDFF}
+.cg.hd.foe .h1{color:#F0A08C}
+.cg.hd.bad .h1{color:#E8C878}
+.cg .pet{font-weight:700;font-size:11.5px;display:flex;align-items:center;gap:5px}
+.cg .pet .vs{font-weight:400;color:var(--di);font-size:10px}
+.cg .tagline{font-size:10px;color:var(--mu);display:flex;align-items:center;gap:6px}
+.cg .mini{height:4px;border-radius:99px;background:#232937;overflow:hidden;margin-top:3px}
+.cg .mini i{display:block;height:100%}
+.cg.w{box-shadow:inset 2px 0 0 rgba(47,191,113,.55)}
+.cg.l{box-shadow:inset 2px 0 0 rgba(224,99,74,.55)}
+.cg.e{box-shadow:inset 2px 0 0 rgba(232,162,58,.55)}
+.cg.forkmark{background:#171C27}
+.fkmark{font-size:8.5px;padding:0 5px;border-radius:3px;background:rgba(77,107,254,.22);
+  color:#AFC0FF;margin-left:auto;white-space:nowrap}
+.cg.span{grid-column:1 / -1;background:#12161C;flex-direction:row;align-items:center;gap:10px;
+  font-size:11px;color:var(--mu);min-height:36px}
+.cg.span b{color:var(--tx)}
+.cg.span .common{font-size:9.5px;padding:0 6px;border-radius:3px;background:rgba(47,191,113,.14);color:#7DDDA8}
+.cg .reschip{font-size:9.5px;padding:0 6px;border-radius:4px;font-weight:700}
+.reschip.w{background:rgba(47,191,113,.16);color:#7DDDA8}
+.reschip.l{background:rgba(224,99,74,.16);color:#F0A08C}
+.reschip.e{background:rgba(232,162,58,.16);color:#E8C878}
+
+.cmpfoot{margin-top:10px;display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.cmpnote{background:var(--p);border:1px solid var(--ln);border-radius:10px;padding:10px 13px;font-size:11.5px;color:var(--mu);line-height:1.8}
+.cmpnote b{color:var(--tx)}
+.cmpnote .hi{color:var(--gold)}
+
+/* 抽屉 */
+.mask{position:fixed;inset:0;background:rgba(8,10,14,.6);backdrop-filter:blur(2px);z-index:60;
+  opacity:0;pointer-events:none;transition:.18s}
+.mask.on{opacity:1;pointer-events:auto}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(660px,94vw);z-index:61;overflow-y:auto;
+  background:#12161C;border-left:1px solid var(--ln);transform:translateX(102%);transition:.22s;
+  box-shadow:-24px 0 60px rgba(0,0,0,.5)}
+.drawer.on{transform:none}
+.dh{position:sticky;top:0;background:#12161C;border-bottom:1px solid var(--ln);padding:13px 18px;
+  display:flex;align-items:center;gap:10px;z-index:2}
+.dh .t{font-size:14px;font-weight:800}
+.dh .x{margin-left:auto;background:none;border:1px solid var(--ln);color:var(--mu);border-radius:7px;
+  width:26px;height:26px;cursor:pointer;font-size:14px;line-height:1}
+.dsec{padding:14px 18px;border-bottom:1px solid #1B202A}
+.dsec .st{font-size:11.5px;font-weight:700;color:#AFC0FF;margin-bottom:9px;display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.dsec .st .code{font-size:9.5px;color:var(--di);font-weight:500}
+.dsec .st .score{margin-left:auto;font-size:9.5px;color:var(--di);font-weight:500}
+.presets{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.preset{border:1px solid var(--ln);border-radius:9px;padding:9px 11px;cursor:pointer;background:#10141B}
+.preset:hover{border-color:#39414F}
+.preset.on{border-color:var(--acc);background:#1A2030}
+.preset .pn{font-size:12px;font-weight:700;display:flex;align-items:center;gap:6px}
+.preset.on .pn{color:#C3CDFF}
+.preset .pd{font-size:10.5px;color:var(--mu);margin-top:2px;line-height:1.55}
+.preset .pt{display:flex;gap:4px;margin-top:5px;flex-wrap:wrap}
+.preset .pt span{font-size:9px;padding:0 5px;border-radius:3px;background:#1B202A;color:var(--di)}
+.preset.on .pt span{background:#243055;color:#8FA0E8}
+
+.pgroup{margin-bottom:9px}
+.pgroup .gt{font-size:10px;color:var(--di);margin-bottom:5px;display:flex;align-items:center;gap:6px}
+.pgroup .gt .bar{flex:1;height:1px;background:#20262F}
+.schip{display:inline-flex;align-items:center;gap:5px;font:inherit;font-size:10.5px;padding:2px 8px;
+  border-radius:6px;cursor:pointer;background:#10141B;border:1px solid var(--ln);color:var(--mu);margin:0 4px 4px 0}
+.schip:hover{border-color:#39414F;color:var(--tx)}
+.schip.on{background:#1A2030;border-color:var(--acc);color:#C3CDFF}
+.schip .p{font-size:8.5px;color:var(--gold)}
+.schip.on .p{color:var(--gold)}
+
+.compiled{border:1px solid #33406A;border-radius:9px;padding:8px 11px;margin-bottom:6px;
+  background:rgba(77,107,254,.05)}
+.compiled .cl{display:flex;align-items:center;gap:5px;flex-wrap:wrap;font-size:11px}
+.compiled .kw{color:var(--di);font-size:10px}
+.compiled .v{color:#AFC0FF;font-weight:600}
+.compiled .arrow{color:var(--mu)}
+.compiled .meta{display:flex;align-items:center;gap:8px;margin-top:4px;font-size:9.5px;color:var(--di)}
+.compiled .meta .w{color:var(--warn)}
+.compiled .meta input[type=range]{flex:1;max-width:110px;accent-color:var(--acc);height:12px}
+.drow{display:flex;align-items:center;gap:10px;font-size:11.5px;color:var(--mu);margin-bottom:7px}
+.drow .k{min-width:96px;color:var(--di);font-size:11px}
+.drow input[type=range]{flex:1;accent-color:var(--acc)}
+.drow .v{min-width:52px;text-align:right;color:var(--tx);font-size:11px}
+details.adv{border:1px solid var(--ln);border-radius:9px;padding:0}
+details.adv summary{font-size:11px;color:var(--mu);padding:7px 11px;cursor:pointer}
+details.adv .in{padding:0 11px 10px}
+.df{position:sticky;bottom:0;background:#12161C;border-top:1px solid var(--ln);padding:12px 18px;
+  display:flex;gap:8px}
+.db{font:inherit;font-size:12px;padding:7px 16px;border-radius:8px;cursor:pointer;
+  background:#10141B;border:1px solid var(--ln);color:var(--mu)}
+.db.primary{background:#2C3E8F;border-color:var(--acc);color:#fff;font-weight:700;margin-left:auto}
+.db.primary:hover{background:#3850B0}
+table.pred{width:100%;border-collapse:collapse;font-size:10.5px}
+table.pred th{text-align:left;color:var(--di);font-weight:600;padding:3px 6px;border-bottom:1px solid var(--ln)}
+table.pred td{padding:3px 6px;border-bottom:1px solid #1B202A;color:var(--mu)}
+table.pred td.k{color:var(--tx);font-family:ui-monospace,monospace;font-size:10px}
+table.pred td.n{text-align:right;color:var(--di)}
+table.pred tr.core td.k{color:#7DDDA8}
+
+@media(max-width:900px){.route{grid-template-columns:1fr}.sum{grid-template-columns:1fr 1fr}
+  .presets,.cmpfoot{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="nav">
+  <span class="brand">喵喵洛克</span>
+  <div class="tabs">
+    <a class="tab" href="#"><b>计算器</b><i>配阵容</i></a>
+    <a class="tab on" href="#"><b>对局路径</b><i>看走势</i></a>
+    <a class="tab" href="#"><b>装配台</b><i>编排</i></a>
+  </div>
+  <span class="proto">原型 v2 · mock 数据 · 未接 core.js</span>
+</div>
+
+<div class="wrap">
+  <div class="hd">
+    <h1>对局路径</h1>
+    <span class="sub">一条主线 + 沿途岔路 · 可横着比</span>
+    <div class="viewtabs">
+      <button id="vt1" class="on" onclick="setView('list')">主线视图</button>
+      <button id="vt2" onclick="setView('cmp')">横向对比</button>
+    </div>
+  </div>
+
+  <div class="stylebar">
+    <span class="lbl">作战风格</span>
+    <button class="chip on">消耗反制</button>
+    <button class="chip">速攻压制</button>
+    <button class="chip">先手控场</button>
+    <button class="chip">换血兑子</button>
+    <button class="chip">针对首发</button>
+    <button class="chip new">+ 新建</button>
+    <span class="sb-impact">4 条规则 · 命中 5 次 · 结局 <b>胜·剩 4</b></span>
+    <button class="sb-edit" onclick="openDrawer()">编辑风格</button>
+  </div>
+
+  <!-- ================= 主线视图 ================= -->
+  <div id="view-list">
+    <div class="sum">
+      <div class="c"><div class="k">这条路径的结局</div><div class="v">胜 · 剩 4 只</div>
+        <div class="d">14 回合打完 · 6 种开局里胜 5</div></div>
+      <div class="c"><div class="k">推荐首发</div><div class="v">迪莫 <span class="u">冰/光</span></div>
+        <div class="d">对翠顶夫人稳赢，但会被雷电狮兑掉</div></div>
+      <div class="c"><div class="k">核心威胁</div><div class="v">雷电狮 <span class="u">雷</span></div>
+        <div class="d">后手也能 2 击带走残血迪莫</div></div>
+      <div class="c hl"><div class="k">转折点</div><div class="v">第 3 场 · 音速犬</div>
+        <div class="d">直接换水灵灵可省下 1 只（→ 剩 5）</div></div>
+    </div>
+
+    <div class="leadbar"><span class="lb">我方首发</span>
+      <button class="lb-btn on"><span class="n">迪莫</span><span class="s w">最优</span></button>
+      <button class="lb-btn"><span class="n">音速犬</span></button>
+      <button class="lb-btn"><span class="n">水灵灵</span></button>
+      <button class="lb-btn"><span class="n">火神</span></button>
+      <button class="lb-btn"><span class="n">圣光迪莫</span></button>
+      <button class="lb-btn"><span class="n">石敢当</span></button>
+    </div>
+    <div class="leadbar"><span class="lb">对方首发</span>
+      <button class="lb-btn on"><span class="n">翠顶夫人</span><span class="s">他负</span></button>
+      <button class="lb-btn"><span class="n">雷电狮</span><span class="s">他胜</span></button>
+      <button class="lb-btn"><span class="n">蓝波</span><span class="s">他负</span></button>
+      <button class="lb-btn"><span class="n">幽冥灵猫</span><span class="s">他负</span></button>
+      <button class="lb-btn"><span class="n">星之法典</span><span class="s">他胜</span></button>
+      <button class="lb-btn"><span class="n">铁甲贝</span><span class="s">他负</span></button>
+    </div>
+
+    <div class="route">
+      <div class="steps" id="steps"></div>
+      <div class="side">
+        <div class="blk">
+          <div class="t">核心威胁 <span class="n">他场上最难处理的两只</span></div>
+          <div class="task"><span class="n">雷电狮</span><span class="rl">雷</span><span class="st">2 击带走残血迪莫</span></div>
+          <div class="task"><span class="n">铁甲贝</span><span class="rl">钢/水</span><span class="st">我方无克制，只能兑子</span></div>
+        </div>
+        <div class="blk">
+          <div class="t">风格影响 <span class="n">消耗反制</span></div>
+          <div class="impact">
+            <div class="row"><span class="k">改变决策</span><span class="v">第 2、3 场换人时机</span></div>
+            <div class="row"><span class="k">结局</span><span class="v g">剩 3 → 剩 4</span></div>
+            <div class="row"><span class="k">命中规则</span><span class="v">r1 残血即撤 · r2 留地面系</span></div>
+            <div class="row"><span class="k">编译自</span><span class="v">probe-switch · kill-cover</span></div>
+          </div>
+        </div>
+        <div class="blk">
+          <div class="t">这条线怎么读</div>
+          <div class="how">
+            蓝底框是<b>岔路</b>：同一场换个做法会走到哪儿。<br>
+            <b>+N 岔路</b>能点开。<br>
+            想并排比，点右上角<b>横向对比</b>。
+          </div>
+        </div>
+        <div class="blk">
+          <div class="t">回写装配台</div>
+          <button class="writeback" onclick="alert('原型：写 localStorage[luoke.style.pack] 并跳转 workbench.html')">存为风格 → 装配台</button>
+          <div class="note">写同一份 StylePack，装配台载入后按同一套规则生成策略节点。</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= 横向对比视图 ================= -->
+  <div id="view-cmp" style="display:none">
+    <div class="cmptop">
+      <span class="lbl">参与对比</span>
+      <div class="pick on" data-p="0"><span class="dot"></span>主线<span class="x">14 回合</span></div>
+      <div class="pick on" data-p="1"><span class="dot"></span>残血不硬打<span class="x">12 回合</span></div>
+      <div class="pick on" data-p="2"><span class="dot"></span>第3场别上音速犬<span class="x">13 回合</span></div>
+      <div class="pick on" data-p="3"><span class="dot"></span>对手换星之法典<span class="x">19 回合</span></div>
+      <span class="hint">两条线怎么走，看同一行谁跟谁不一样</span>
+    </div>
+
+    <div class="cmpscroll">
+      <div class="cmpgrid" id="cmpgrid"></div>
+    </div>
+
+    <div class="cmpfoot">
+      <div class="cmpnote">
+        <b>从哪开始不一样：</b>第 2 场起分成两组 —— 主线 / 第3场别上音速犬 / 对手换星之法典 在前两场完全一致，
+        <span class="hi">「残血不硬打」是唯一在第 2 场就掉头的</span>。
+      </div>
+      <div class="cmpnote">
+        <b>结局差在哪：</b>保住迪莫的两条都剩 5 只；省下音速犬的那条也剩 5 只，但少打 1 回合。
+        对手换星之法典那条<span class="hi">直接输在第 4 场</span>——他是唯一能逼你换掉水灵灵的。
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= 风格抽屉 ================= -->
+<div class="mask" id="mask" onclick="closeDrawer()"></div>
+<div class="drawer" id="drawer">
+  <div class="dh">
+    <span class="t">作战风格 · 消耗反制</span>
+    <span class="mono" style="font-size:10px;color:var(--di)">luoke.style.pack v3</span>
+    <button class="x" onclick="closeDrawer()">×</button>
+  </div>
+
+  <div class="dsec">
+    <div class="st">① 打法人格 <span class="code">presets</span></div>
+    <div class="presets">
+      <div class="preset on"><div class="pn">消耗反制</div>
+        <div class="pd">先把对手的爆发点换掉，用血线换节奏</div>
+        <div class="pt"><span>残血即撤</span><span>留克制</span><span>慢打</span></div></div>
+      <div class="preset"><div class="pn">速攻压制</div>
+        <div class="pd">首发就要打死一只，不给换人窗口</div>
+        <div class="pt"><span>抢先手</span><span>不换人</span><span>高威力</span></div></div>
+      <div class="preset"><div class="pn">先手控场</div>
+        <div class="pd">靠速度差接管回合，先控住再打</div>
+        <div class="pt"><span>速度线</span><span>控场技</span><span>耗能量</span></div></div>
+      <div class="preset"><div class="pn">换血兑子</div>
+        <div class="pd">认准对面核心，一对一换掉就算赚</div>
+        <div class="pt"><span>盯核心</span><span>敢送</span><span>算斩杀</span></div></div>
+      <div class="preset"><div class="pn">针对首发</div>
+        <div class="pd">按对手首发反选我方上场</div>
+        <div class="pt"><span>看首发</span><span>反选</span><span>克制优先</span></div></div>
+      <div class="preset" style="border-style:dashed;background:none"><div class="pn" style="color:var(--di)">＋ 从空白建</div>
+        <div class="pd">不套预设，自己挑策略</div></div>
+    </div>
+  </div>
+
+  <div class="dsec">
+    <div class="st">② 挑策略 <span class="code">strategy-space.js · 27 条，按阶段分组</span>
+      <span class="score">已选 4 / 27</span></div>
+
+    <div class="pgroup">
+      <div class="gt">信息试探 <span class="bar"></span><span>1–4 回合</span></div>
+      <button class="schip">低费混合试探</button>
+      <button class="schip">卖血换信息</button>
+      <button class="schip">保留能量余量</button>
+      <button class="schip on">换入止损 <span class="p">主</span></button>
+      <button class="schip">藏入场条件</button>
+      <button class="schip">不暴露联防轴</button>
+    </div>
+    <div class="pgroup">
+      <div class="gt">能量压制 <span class="bar"></span><span>5–10 回合</span></div>
+      <button class="schip on">压能量逼聚能 <span class="p">主</span></button>
+      <button class="schip">传递「我知道你在聚能」</button>
+      <button class="schip">触发策略</button>
+      <button class="schip">切入吃伤害 <span class="p">主</span></button>
+      <button class="schip">打断能量循环</button>
+      <button class="schip">能量向 5–7 靠拢</button>
+    </div>
+    <div class="pgroup">
+      <div class="gt">发育破局 <span class="bar"></span><span>11–16 回合</span></div>
+      <button class="schip">印记穿透联防</button>
+      <button class="schip">创造安全入场</button>
+      <button class="schip">诱骗聚能或换人</button>
+      <button class="schip on">维持联防轴 <span class="p">主</span></button>
+      <button class="schip">一轮破局行动</button>
+      <button class="schip">确认斩杀线 <span class="p">主</span></button>
+      <button class="schip">提前兑现判断</button>
+    </div>
+    <div class="pgroup">
+      <div class="gt">兑现斩杀 <span class="bar"></span><span>17–24 回合</span></div>
+      <button class="schip">牺牲保先手</button>
+      <button class="schip on">先手联防夺回顺序 <span class="p">主</span></button>
+      <button class="schip">先手兑现 <span class="p">主</span></button>
+      <button class="schip">斩杀留余量</button>
+    </div>
+    <div class="pgroup" style="margin-bottom:0">
+      <div class="gt">残局收束 <span class="bar"></span><span>25+ 回合</span></div>
+      <button class="schip">制造错误聚能窗口 <span class="p">主</span></button>
+      <button class="schip">领先先消耗</button>
+      <button class="schip">换人反杀</button>
+      <button class="schip">拼速前定线 <span class="p">主</span></button>
+    </div>
+  </div>
+
+  <div class="dsec">
+    <div class="st">③ 编译结果 <span class="code">rules[] · 由上面 4 条策略生成，你没写一个条件</span></div>
+
+    <div class="compiled">
+      <div class="cl"><span class="kw">当</span><span class="v">我血 &lt; 40%</span><span class="kw">且</span>
+        <span class="v">对方 2 击内能杀我</span><span class="arrow">→</span><span class="v">立刻换人</span></div>
+      <div class="meta"><span class="w">权重 80</span><span>来源 换入止损</span>
+        <input type="range" min="0" max="100" value="80"><span>命中 3 次</span></div>
+    </div>
+    <div class="compiled">
+      <div class="cl"><span class="kw">当</span><span class="v">对方有「雷」系</span><span class="arrow">→</span>
+        <span class="v">留地面系针对</span></div>
+      <div class="meta"><span class="w">权重 60</span><span>来源 维持联防轴</span>
+        <input type="range" min="0" max="100" value="60"><span>命中 2 次</span></div>
+    </div>
+    <div class="compiled">
+      <div class="cl"><span class="kw">当</span><span class="v">我方能一击收掉对手场上</span><span class="arrow">→</span>
+        <span class="v">先手兑现</span></div>
+      <div class="meta"><span class="w">权重 55</span><span>来源 先手兑现</span>
+        <input type="range" min="0" max="100" value="55"><span>命中 0 次</span></div>
+    </div>
+    <div class="compiled">
+      <div class="cl"><span class="kw">当</span><span class="v">对手能量 &lt; 3</span><span class="arrow">→</span>
+        <span class="v">低费压能量，逼他聚能</span></div>
+      <div class="meta"><span class="w">权重 45</span><span>来源 压能量逼聚能</span>
+        <input type="range" min="0" max="100" value="45"><span>命中 0 次</span></div>
+    </div>
+    <div class="note" style="margin-top:8px">
+      规则是编译出来的，不是手写的 —— 你在上面挑策略，这里自动出条件。
+    </div>
+  </div>
+
+  <div class="dsec">
+    <div class="st">④ 谓词表 <span class="code">10 个 · 覆盖率 27/27（tools/predicate-coverage.mjs）</span></div>
+    <table class="pred">
+      <tr><th>谓词</th><th>取值</th><th class="n">用到</th></tr>
+      <tr class="core"><td class="k">phase</td><td>5 个阶段（策略自带）</td><td class="n">27</td></tr>
+      <tr class="core"><td class="k">role</td><td>info / tank / sweep</td><td class="n">27</td></tr>
+      <tr class="core"><td class="k">energy</td><td>我/对手 · 0–10，3 档</td><td class="n">11</td></tr>
+      <tr><td class="k">hits</td><td>我几击 / 他几击</td><td class="n">8</td></tr>
+      <tr><td class="k">hp</td><td>我/对手血线，3 档</td><td class="n">7</td></tr>
+      <tr><td class="k">type</td><td>对方场上/后备属性</td><td class="n">7</td></tr>
+      <tr><td class="k">first</td><td>先手 / 后手 / 同速</td><td class="n">6</td></tr>
+      <tr><td class="k">intent</td><td>对手换人倾向</td><td class="n">5</td></tr>
+      <tr><td class="k">score</td><td>领先 / 持平 / 落后</td><td class="n">3</td></tr>
+      <tr><td class="k">mark</td><td>印记层数（星陨/冻结）</td><td class="n">2</td></tr>
+    </table>
+    <div class="note">加新策略时跑一次脚本：覆盖率掉到 26/27，就说明该加谓词了 —— 不用猜。</div>
+  </div>
+
+  <div class="dsec">
+    <div class="st">⑤ 岔路裁剪 <span class="code">forks</span></div>
+    <div class="drow"><span class="k">每场最多几条</span>
+      <input type="range" min="1" max="5" value="3"><span class="v">3 条</span></div>
+    <div class="drow"><span class="k">代价差小于就丢</span>
+      <input type="range" min="0" max="3" value="1"><span class="v">1 只 / 2 回合</span></div>
+    <div class="drow"><span class="k">同结论折叠</span>
+      <input type="range" min="0" max="5" value="3"><span class="v">3 场</span></div>
+    <details class="adv" style="margin-top:8px">
+      <summary>高级 · 攻防速系数（旧 mods，降级为子字段）</summary>
+      <div class="in">
+        <div class="drow"><span class="k">我方攻击</span><input type="range" min="80" max="120" value="100"><span class="v">×1.00</span></div>
+        <div class="drow"><span class="k">对方攻击</span><input type="range" min="80" max="120" value="100"><span class="v">×1.00</span></div>
+        <div class="drow"><span class="k">速度</span><input type="range" min="80" max="120" value="100"><span class="v">×1.00</span></div>
+        <div class="note">只进 duel() 的数值，不影响规则选择 —— 改风格不跳血。</div>
+      </div>
+    </details>
+  </div>
+
+  <div class="df">
+    <button class="db" onclick="closeDrawer()">取消</button>
+    <button class="db">应用并重算</button>
+    <button class="db primary" onclick="alert('原型：写 luoke.style.pack 并跳转 workbench.html')">存为风格 → 装配台</button>
+  </div>
+</div>
+
+<script>
+/* ---------- mock 数据 ---------- */
+var MOCK = {
+  steps: [
+    { no:1, who:'迪莫', tp:'冰/光', vs:'翠顶夫人', vsTp:'草/木', fast:'先手', rounds:3,
+      res:'win', bm:374, am:124, cap:374, hits:[2,3], adv:['good','稳赢·直接打'],
+      link:'他倒下 → 换上 <b>雷电狮</b>（后手也能 2 击带走残血迪莫）',
+      log:[
+        {t:1,a:'岩脉崩毁',ad:195,ahp:249,b:'蔓藤缠绕',bd:125,bhp:195},
+        {t:2,a:'冰晶冲击',ad:130,ahp:124,b:'蔓藤缠绕',bd:125,bhp:65},
+        {t:3,a:'岩脉崩毁',ad:195,ahp:124,b:'—',bd:0,bhp:0}
+      ],
+      forks:[
+        {kind:'foe',lbl:'对手开场就换雷电狮',why:'他不让翠顶夫人白给，第一回合直接反制换人',
+         delta:'多 4 回合',dn:true,left:'剩 4 只不变'}
+      ]},
+    { no:2, who:'迪莫', tp:'冰/光', vs:'雷电狮', vsTp:'雷', fast:'后手', rounds:3,
+      res:'even', bm:124, am:0, cap:374, hits:[3,2], adv:['even','兑子·值得打'],
+      link:'迪莫倒下 → 换上 <b>音速犬</b>（剩血 116，一击必杀）',
+      log:[
+        {t:1,a:'冰晶冲击',ad:117,ahp:62,b:'雷电必杀',bd:62,bhp:233},
+        {t:2,a:'岩脉崩毁',ad:117,ahp:0,b:'雷轰',bd:62,bhp:116},
+        {t:3,a:'电光一闪（音速犬）',ad:116,ahp:0,b:'—',bd:0,bhp:0}
+      ],
+      forks:[
+        {kind:'my',lbl:'残血迪莫不硬打，直接上音速犬',why:'雷电狮只剩 116，谁补都是一击，何必拿迪莫的血去换',
+         delta:'剩 4 → 5 只',dn:false,left:'少打 2 回合'}
+      ]},
+    { no:3, who:'音速犬', tp:'风', vs:'蓝波', vsTp:'水', fast:'先手', rounds:3,
+      res:'lose', bm:310, am:0, cap:310, hits:[4,3], adv:['bad','打不过·该换人'],
+      link:'音速犬倒下 → 换上 <b>水灵灵</b>（水系抗水炮，蓝波只剩 91）',
+      log:[
+        {t:1,a:'疾风冲',ad:93,ahp:206,b:'水炮',bd:104,bhp:277},
+        {t:2,a:'疾风冲',ad:93,ahp:102,b:'水炮',bd:104,bhp:184},
+        {t:3,a:'疾风冲',ad:93,ahp:0,b:'水炮',bd:104,bhp:91}
+      ],
+      forks:[
+        {kind:'my',lbl:'这一场别上音速犬，直接水灵灵',why:'蓝波残血 91，水灵灵一击就收；音速犬留着打星之法典',
+         delta:'剩 4 → 5 只',dn:false,left:'少打 1 回合'},
+        {kind:'foe',lbl:'对手这里换星之法典',why:'避开我方水系，用超能反打 —— 这条会直接翻盘',
+         delta:'胜 → 负',dn:true,left:'剩 3 只'}
+      ]},
+    { no:4, who:'水灵灵', tp:'水', vs:'蓝波', vsTp:'水', fast:'先手', rounds:1,
+      res:'win', bm:380, am:380, cap:380, hits:[1,3], adv:['good','补刀·直接打'],
+      link:'蓝波只剩 91，一击收掉 → 对方换上 <b>幽冥灵猫</b>',
+      log:[{t:1,a:'水之刃',ad:91,ahp:380,b:'—',bd:0,bhp:0}],
+      forks:[]},
+    { no:5, who:'火神', tp:'火', vs:'幽冥灵猫', vsTp:'暗', fast:'先手', rounds:4,
+      res:'win', bm:400, am:199, cap:400, hits:[4,6], adv:['good','收尾·算斩杀线'],
+      link:'对方还剩 星之法典 / 铁甲贝，我方剩 水灵灵 / 火神 / 圣光迪莫 / 石敢当',
+      log:[
+        {t:1,a:'烈焰冲锋',ad:83,ahp:333,b:'暗影爪',bd:67,bhp:247},
+        {t:2,a:'烈焰冲锋',ad:83,ahp:266,b:'暗影爪',bd:67,bhp:164},
+        {t:3,a:'烈焰冲锋',ad:83,ahp:199,b:'暗影爪',bd:67,bhp:81},
+        {t:4,a:'烈焰冲锋',ad:83,ahp:132,b:'—',bd:0,bhp:0}
+      ],
+      forks:[
+        {kind:'foe',lbl:'对手认输前换铁甲贝',why:'钢系硬吃火，逼你换人',
+         delta:'多 3 回合',dn:true,left:'剩 4 只不变'}
+      ]}
+  ]
+};
+
+/* 横向对比：4 条路径 × 场次网格 */
+var PATHS = [
+  { name:'主线', kind:'main', win:'胜 · 剩 4 只', turns:14, lead:'迪莫',
+    cells:[
+      {pet:'迪莫', vs:'翠顶夫人', r:'w', hp:33},
+      {pet:'迪莫', vs:'雷电狮', r:'e', hp:0, note:'兑子'},
+      {pet:'音速犬', vs:'蓝波', r:'l', hp:0},
+      {pet:'水灵灵', vs:'蓝波', r:'w', hp:100},
+      {pet:'火神', vs:'幽冥灵猫', r:'w', hp:50}
+    ]},
+  { name:'残血不硬打', kind:'main', win:'胜 · 剩 5 只', turns:12, lead:'迪莫',
+    forkAt:1,
+    cells:[
+      {pet:'迪莫', vs:'翠顶夫人', r:'w', hp:33},
+      {pet:'音速犬', vs:'雷电狮', r:'w', hp:100, note:'1 击收'},
+      {pet:'音速犬', vs:'蓝波', r:'l', hp:0},
+      {pet:'水灵灵', vs:'蓝波', r:'w', hp:100},
+      {pet:'火神', vs:'幽冥灵猫', r:'w', hp:50}
+    ]},
+  { name:'第3场别上音速犬', kind:'main', win:'胜 · 剩 5 只', turns:13, lead:'迪莫',
+    forkAt:2,
+    cells:[
+      {pet:'迪莫', vs:'翠顶夫人', r:'w', hp:33},
+      {pet:'迪莫', vs:'雷电狮', r:'e', hp:0, note:'兑子'},
+      {pet:'水灵灵', vs:'蓝波', r:'w', hp:58},
+      {pet:'火神', vs:'幽冥灵猫', r:'w', hp:50},
+      {pet:'圣光迪莫', vs:'铁甲贝', r:'w', hp:71}
+    ]},
+  { name:'对手换星之法典', kind:'foe', win:'负 · 剩 3 只', turns:19, lead:'迪莫',
+    forkAt:2,
+    cells:[
+      {pet:'迪莫', vs:'翠顶夫人', r:'w', hp:33},
+      {pet:'迪莫', vs:'雷电狮', r:'e', hp:0, note:'兑子'},
+      {pet:'音速犬', vs:'星之法典', r:'l', hp:0, note:'被压穿'},
+      {pet:'火神', vs:'星之法典', r:'w', hp:28},
+      {pet:'水灵灵', vs:'铁甲贝', r:'l', hp:0, note:'打不动'}
+    ]}
+];
+
+/* ---------- 主线视图 ---------- */
+function pct(v, cap){ return Math.max(0, Math.round(v / cap * 100)); }
+function barColor(p){ return p > 55 ? 'var(--win)' : p > 25 ? 'var(--warn)' : 'var(--lose)'; }
+
+function renderSteps(){
+  var h = '<div class="phase">主线 · 按双方最优应对推演</div>';
+
+  MOCK.steps.forEach(function(s){
+    var p = pct(s.am, s.cap);
+    h += '<div class="step ' + s.res + '">';
+    h += '<div class="top">';
+    h += '<span class="idx">' + s.no + '</span>';
+    h += '<span class="who">' + s.who + '</span><span class="tp">' + s.tp + '</span>';
+    h += '<span class="mid">vs ' + s.vs + ' <span class="tp">' + s.vsTp + '</span> · ' + s.fast + ' · ' + s.rounds + ' 回合</span>';
+    h += '<span class="res ' + (s.res === 'win' ? 'w' : s.res === 'lose' ? 'l' : 'e') + '">' +
+         (s.res === 'win' ? '胜' : s.res === 'lose' ? '负' : '胜·兑子') + '</span>';
+    h += '</div>';
+    h += '<div class="hpb"><span>我</span><span class="bar"><i style="width:' + p + '%;background:' + barColor(p) + '"></i></span>' +
+         '<span class="v">' + pct(s.bm, s.cap) + '% → ' + p + '%</span></div>';
+    h += '<div style="margin-top:5px;font-size:11px;color:var(--mu);padding-left:29px">我 ' + s.hits[0] + ' 击 / 他 ' + s.hits[1] + ' 击</div>';
+    h += '<div style="padding-left:29px"><span class="badge ' + s.adv[0] + '">' + s.adv[1] + '</span></div>';
+    h += '<div class="link">' + s.link + '</div>';
+
+    h += '<div class="toggles">';
+    h += '<button class="tg" onclick="tg(this,\'t' + s.no + '\')">逐回合出招<span class="c">' + s.log.length + '</span></button>';
+    if (s.forks.length) h += '<button class="tg" onclick="tg(this,\'f' + s.no + '\')">岔路<span class="c fk">' + s.forks.length + '</span></button>';
+    h += '</div>';
+
+    h += '<div class="turns" id="t' + s.no + '" style="display:none">';
+    h += '<div class="tr head"><span>回合</span><span>我方出招</span><span class="dmg">伤害</span>' +
+         '<span>对方出招</span><span class="dmg">伤害</span><span class="hp">我 / 他</span></div>';
+    s.log.forEach(function(r){
+      h += '<div class="tr' + (r.ahp <= 0 || r.bhp <= 0 ? ' dead' : '') + '">';
+      h += '<span class="t">' + r.t + '</span>';
+      h += '<span class="who-a">' + r.a + '</span>';
+      h += '<span class="dmg">' + (r.ad ? '-' + r.ad : '—') + '</span>';
+      h += '<span class="who-b">' + r.b + '</span>';
+      h += '<span class="dmg">' + (r.bd ? '-' + r.bd : '—') + '</span>';
+      h += '<span class="hp">' + r.ahp + ' / ' + r.bhp + '</span>';
+      h += '</div>';
+    });
+    h += '</div>';
+
+    if (s.forks.length) {
+      h += '<div class="forks" id="f' + s.no + '" style="display:none">';
+      s.forks.forEach(function(f){
+        h += '<div class="fork">';
+        h += '<div class="fhd">';
+        h += '<span class="fk-tag ' + (f.kind === 'foe' ? 'foe' : '') + '">' + (f.kind === 'foe' ? '对手走法' : '我方走法') + '</span>';
+        h += '<span class="fk-lbl">' + f.lbl + '</span>';
+        h += '<span class="fk-delta"><span class="' + (f.dn ? 'dn' : 'up') + '">' + f.delta + '</span> · ' + f.left + '</span>';
+        h += '</div>';
+        h += '<div class="fk-why">' + f.why + '</div>';
+        h += '<div class="fk-acts"><button class="fk-btn" onclick="addCmp()">加入对比</button>' +
+             '<button class="fk-btn">设为当前路径</button></div>';
+        h += '</div>';
+      });
+      h += '</div>';
+    }
+    h += '</div>';
+  });
+
+  h += '<div class="phase">其余走法已折叠</div>';
+  h += '<div class="fork folded">另有 <b>3 种</b>走法与主线差不到 1 只 / 2 回合，按当前风格判定为「不值得预先准备」</div>';
+
+  document.getElementById('steps').innerHTML = h;
+}
+
+function tg(btn, id){
+  var el = document.getElementById(id);
+  var on = el.style.display !== 'none';
+  el.style.display = on ? 'none' : '';
+  btn.classList.toggle('on', !on);
+}
+
+/* ---------- 横向对比视图 ---------- */
+function renderCmp(){
+  var g = document.getElementById('cmpgrid');
+  var n = PATHS.length;
+  g.style.gridTemplateColumns = '88px repeat(' + n + ', minmax(158px, 1fr))';
+  var h = '';
+
+  // 表头
+  h += '<div class="cg lab hd">场次</div>';
+  PATHS.forEach(function(p){
+    h += '<div class="cg hd ' + p.kind + '">' +
+         '<div class="h1">' + p.name + '</div>' +
+         '<div class="h2">' + p.win + ' · ' + p.turns + ' 回合</div></div>';
+  });
+
+  // 结局行
+  h += '<div class="cg lab">结局</div>';
+  PATHS.forEach(function(p){
+    var lose = p.win.indexOf('负') === 0;
+    h += '<div class="cg"><div class="pet" style="color:' + (lose ? '#F0A08C' : '#7DDDA8') + '">' +
+         p.win + '</div><div class="tagline">首发 ' + p.lead + '</div></div>';
+  });
+
+  // 共同前缀
+  h += '<div class="cg span"><span class="common">共同</span>' +
+       '<span>第 1 场 <b>迪莫 vs 翠顶夫人</b> 胜 · 血 100% → 33% · 3 回合</span>' +
+       '<span style="margin-left:auto;font-size:10px;color:var(--di)">4 条线到这里完全一样</span></div>';
+
+  // 逐场
+  for (var i = 1; i < 5; i++) {
+    h += '<div class="cg lab">第 ' + (i + 1) + ' 场</div>';
+    PATHS.forEach(function(p){
+      var c = p.cells[i];
+      if (!c) { h += '<div class="cg"><span class="tagline">—</span></div>'; return; }
+      var mark = (p.forkAt === i) ? ' forkmark' : '';
+      var rc = c.r === 'w' ? 'w' : c.r === 'l' ? 'l' : 'e';
+      var label = c.r === 'w' ? '胜' : c.r === 'l' ? '负' : '胜·兑子';
+      h += '<div class="cg ' + rc + mark + '">' +
+           '<div class="pet">' + c.pet + '<span class="vs">vs ' + c.vs + '</span>' +
+           '<span class="reschip ' + rc + '" style="margin-left:auto">' + label + '</span></div>' +
+           '<div class="tagline">' + (c.note ? c.note : '剩血 ' + c.hp + '%') +
+           (p.forkAt === i ? '<span class="fkmark">分叉点</span>' : '') + '</div>' +
+           '<div class="mini"><i style="width:' + c.hp + '%;background:' + barColor(c.hp) + '"></i></div>' +
+           '</div>';
+    });
+  }
+
+  g.innerHTML = h;
+}
+
+function setView(v){
+  document.getElementById('view-list').style.display = v === 'list' ? '' : 'none';
+  document.getElementById('view-cmp').style.display = v === 'cmp' ? '' : 'none';
+  document.getElementById('vt1').classList.toggle('on', v === 'list');
+  document.getElementById('vt2').classList.toggle('on', v === 'cmp');
+}
+
+function addCmp(){
+  setView('cmp');
+  document.getElementById('view-cmp').scrollIntoView({behavior:'smooth', block:'start'});
+}
+
+function openDrawer(){
+  document.getElementById('mask').classList.add('on');
+  document.getElementById('drawer').classList.add('on');
+}
+function closeDrawer(){
+  document.getElementById('mask').classList.remove('on');
+  document.getElementById('drawer').classList.remove('on');
+}
+
+renderSteps();
+renderCmp();
+
+/* 截图/演示用：#open 展开第一场，#style 打开抽屉，#cmp 切到横向对比 */
+if (location.hash === '#open') {
+  tg(document.querySelectorAll('.tg')[0], 't1');
+  tg(document.querySelectorAll('.tg')[1], 'f1');
+}
+if (location.hash === '#style') openDrawer();
+if (location.hash === '#cmp') setView('cmp');
+</script>
+</body>
+</html>
