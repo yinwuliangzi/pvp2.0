@@ -327,6 +327,18 @@
 .tree-branch-lbl {
   font-size: 10px; color: var(--di); padding-top: 3px; padding-bottom: 1px;
 }
+
+.tree-stat {
+  font-size: 11px; color: var(--mu); margin-bottom: 12px;
+}
+.tree-stat b { color: var(--gold); font-weight: 700; }
+
+.tree-card.best {
+  box-shadow: 0 0 0 1px rgba(242,195,107,.5), 0 0 12px -4px rgba(242,195,107,.4);
+}
+.tree-card.best::after {
+  content: '★'; font-size: 9px; color: var(--gold); margin-left: 2px;
+}
 </style>
 </head>
 <body data-page="route">
@@ -412,7 +424,7 @@
     var pad = depth * 28;
     var html = '<div class="tree-row" style="padding-left:' + pad + 'px">';
     if (depth > 0) html += '<span class="tree-branch">└</span>';
-    html += '<span class="tree-card ' + (node.win ? 'win' : 'lose') + '">';
+    html += '<span class="tree-card ' + (node.win ? 'win' : 'lose') + (node._best ? ' best' : '') + '">';
     html += '<b>' + my.n + '</b><i>' + Math.round(node.bm * 100) + '%</i>';
     html += '<span class="vs">vs</span>';
     html += '<b>' + foe.n + '</b><i>' + Math.round(node.bf * 100) + '%</i>';
@@ -441,8 +453,28 @@
     var root = buildTree(0, 0, hm, hf, 3);
     if (!root) { host.innerHTML = ''; return; }
 
+    // 遍历所有分支，算「我方剩余」和最优路径
+    var best = null, leafCount = 0;
+    (function walk(node, myLeft, path) {
+      if (!node) return;
+      var np = path.concat([node]);
+      var ml = myLeft - (node.win ? 0 : 1);
+      if (!node.children.length) {
+        leafCount++;
+        if (!best || ml > best.left) best = { left: ml, path: np, rounds: np.length };
+        return;
+      }
+      node.children.forEach(function (ch) { walk(ch, ml, np); });
+    })(root, D.my.length, []);
+
+    if (best) best.path.forEach(function (n) { n._best = true; });
+
     var html = '<div class="tree-wrap">';
     html += '<div class="tree-title">路径树 <span>每场有多个换人分支 · 展开 3 层</span></div>';
+    html += '<div class="tree-stat">' +
+      '共 <b>' + leafCount + '</b> 条分支 · ' +
+      '最优路径我方剩 <b>' + best.left + '/' + D.my.length + '</b> 只' +
+    '</div>';
     html += renderNode(root, 0);
     html += '</div>';
     host.innerHTML = html;
