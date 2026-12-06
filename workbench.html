@@ -2495,6 +2495,24 @@ pre.code {
   padding: 1px 5px; border-radius: 3px;
   min-width: 26px; text-align: center;
 }
+
+
+/* 最佳脚本：图标 */
+.bx-best-ico {
+  width: 22px; height: 22px; flex: none;
+  display: grid; place-items: center;
+  border-radius: 4px; background: rgba(255,255,255,.04);
+  font-size: 11px; color: #9fc4ff;
+}
+.bx-best-ico svg { width: 13px; height: 13px; }
+.bx-best-ico-img {
+  width: 34px; height: 20px; overflow: hidden;
+  border-radius: 4px; border: 1px solid var(--ln, #262C38);
+}
+.bx-best-ico-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.bx-best-ico-img i {
+  display: none;
+}
 </style>
 </head>
 <body>
@@ -11555,6 +11573,24 @@ function bxBestPanel() {
         body.append(h);
       }
       const row = el('div', 'bx-best-row' + (st.risk ? ' ' + st.risk : ''));
+
+      // 图标：技能槽用真实卡面，换人用图标
+      const ico = el('span', 'bx-best-ico');
+      if (st.slot) {
+        let card = null;
+        try { card = (typeof bSlotCard === 'function') ? bSlotCard(st.slot, false) : null; } catch (e) {}
+        if (card) {
+          ico.innerHTML = '<img src="' + card + '" alt=""><i>' + st.slot + '</i>';
+          ico.className += ' bx-best-ico-img';
+        } else {
+          ico.innerHTML = (BX_SLOT_SVG && BX_SLOT_SVG[st.slot]) || '';
+          ico.style.color = (BX_SLOT_COLOR && BX_SLOT_COLOR[st.slot]) || '#ccc';
+        }
+      } else {
+        ico.innerHTML = (BX_OP_SVG && BX_OP_SVG[st.act]) || (BX_OP_SVG && BX_OP_SVG._) || '';
+      }
+      row.append(ico);
+
       row.append(el('span', 'bx-best-turn-no', 'T' + st.turn));
       row.append(el('span', 'bx-best-op', st.label));
       row.append(el('span', 'bx-best-why', st.why));
