@@ -10856,29 +10856,34 @@ function bxPathsPanel() {
       line.append(el('span', 'bx-path-turn', (s.from ?? '?') + '-' + (s.to ?? '?') + ' 回合'));
       line.append(el('span', 'bx-path-act', (s.tag || '') + ' ' + s.name));
 
-      // act → 技能槽 → 对手的招
-      const slot = (typeof ACT_SLOT !== 'undefined' && ACT_SLOT[s.act]) || 0;
-      let dmg = 0;
-      if (slot && foeMoves[slot - 1]) {
-        line.append(el('span', 'bx-path-skill', '→ ' + foeMoves[slot - 1]));
-        // 从 foePack 找这招的伤害
-        if (fpk && Array.isArray(fpk.skills)) {
-          const hit = fpk.skills.find(x => x.name === foeMoves[slot - 1]);
-          if (hit && hit.dmg > 0) dmg = hit.dmg;
-        }
-      } else if (s.act === 'charge') {
-        line.append(el('span', 'bx-path-skill other', '→ 聚能（不攻击）'));
-      } else if (s.act === 'switch') {
-        line.append(el('span', 'bx-path-skill other', '→ 换人（不攻击）'));
-      }
+      // 策略只定义「动作类型」，具体用哪招要看当时的能量
+      const ACT_CN = { attack: '攻击', charge: '聚能', counter: '应对', switch: '换人' };
+      const actCn = ACT_CN[s.act] || s.act || '?';
+      const skill = el('span', 'bx-path-skill' + (s.act === 'attack' ? '' : ' other'), '→ ' + actCn);
 
-      // 这一段累计伤害（有伤害就算，按回合数，上限 5 回合）
+      // 攻击类：把能出的招都列出来（悬停看）
+      let dmg = 0;
+      if (s.act === 'attack' && fpk && Array.isArray(fpk.skills)) {
+        const atk = fpk.skills.filter(x => !x.status && x.dmg > 0);
+        if (atk.length) {
+          const names = atk.map(x => x.name + '(' + x.dmg + ')').join(' / ');
+          skill.title = '可出的招：' + names;
+          skill.textContent = '→ 攻击 · ' + (atk.length > 1 ? atk.length + ' 选 1' : atk[0].name);
+          // 段伤害用「能出的最强招」
+          dmg = Math.max.apply(null, atk.map(x => x.dmg || 0));
+        }
+      }
+      line.append(skill);
+
+      // 这一段「最多」能打多少（假设每回合都出最强招，属于上界）
       if (dmg > 0) {
         const turns = Math.min(span, 5);
         const segDmg = dmg * turns;
         totalDmg += segDmg;
         totalTurns += turns;
-        line.append(el('span', 'bx-path-dmg', '约 -' + segDmg));
+        const dEl = el('span', 'bx-path-dmg', '最多 -' + segDmg);
+        dEl.title = '假设这段时间每回合都出最强的招' + dmg + '，实际会低';
+        line.append(dEl);
       }
       steps.append(line);
     });
