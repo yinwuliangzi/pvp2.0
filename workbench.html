@@ -2340,6 +2340,23 @@ pre.code {
 .bx-sim-link {
   margin-top: 2px; font-size: 9px; color: var(--acc2, #7ee2b8);
 }
+
+.bx-path-duel { margin-top: 8px; }
+.bx-path-duelbtn {
+  font: 600 10px var(--sans, system-ui);
+  padding: 3px 12px; border-radius: 999px;
+  background: rgba(232,178,58,.12); color: #e8c878;
+  border: 1px solid rgba(232,178,58,.3); cursor: pointer;
+}
+.bx-path-duelbtn:hover { background: rgba(232,178,58,.22); }
+.bx-path-duelout {
+  margin-top: 6px; padding: 8px 12px; border-radius: 6px;
+  background: rgba(232,178,58,.05);
+  border: 1px solid rgba(232,178,58,.18);
+}
+.bx-path-duelline { font: 11px var(--mono); color: var(--fg2); line-height: 1.7; }
+.bx-path-duelline.dim { color: var(--fg3); font-size: 10px; }
+.bx-path-duelerr { font-size: 10px; color: #f06a5a; }
 </style>
 </head>
 <body>
@@ -10750,6 +10767,38 @@ function runDuelPath(leadM, leadF) {
   } catch (e) { return null; }
 }
 
+/** 把一条策略路径翻译成对局修正系数（用它的节奏去影响推演）
+ *  - 前期试探（info）→ 对手前期伤害略低
+ *  - 后期收割（sweep）→ 对手后期伤害高
+ *  - 联防（tank）→ 对手伤害低但你自己输出也低
+ */
+function pathMods(steps) {
+  const first = steps[0] || {};
+  const last = steps[steps.length - 1] || {};
+  let atkF = 1, atkM = 1;
+  if (first.role === 'info') atkF *= 0.94;
+  if (first.role === 'tank') { atkF *= 0.96; atkM *= 0.96; }
+  if (last.role === 'sweep') atkF *= 1.18;
+  if (last.role === 'tank') { atkF *= 0.94; }
+  return { atkM: atkM, atkF: atkF };
+}
+
+/** 用这条策略路径的节奏，跑一次首发对位推演 */
+function pathDuel(steps) {
+  try {
+    if (!window.Core || typeof window.Core.leadReport !== 'function') return null;
+    const mods = pathMods(steps);
+    const rep = window.Core.leadReport(mods);
+    if (!rep || !rep.best) return null;
+    const b = rep.best;
+    const data = (window.Core.getData && window.Core.getData()) || null;
+    const leadName = (data && data.my && data.my[b.L]) ? (data.my[b.L].n || ('我' + (b.L + 1))) : ('我' + (b.L + 1));
+    let worstLeft = 0;
+    if (b.outs && b.outs[b.worstK]) worstLeft = b.outs[b.worstK].left;
+    return { leadName, wins: b.wins, total: b.total, worstLeft: worstLeft, mods };
+  } catch (e) { return null; }
+}
+
 /** 首发对位报告：每种我方首发 × 每种对方首发的胜负 */
 function leadMatrix() {
   try {
@@ -10834,6 +10883,38 @@ function bxPathsPanel() {
       steps.append(line);
     });
     row.append(steps);
+
+    // 这条策略路径的对局推演（懒算，点了才算）
+    {
+      const duel = el('div', 'bx-path-duel');
+      const dbtn = el('button', 'bx-path-duelbtn', '⚔ 用这条打法推演对局');
+      const dout = el('div', 'bx-path-duelout');
+      dout.style.display = 'none';
+      let done = false;
+      dbtn.onclick = () => {
+        if (!done) {
+          const r = pathDuel(g.steps);
+          done = true;
+          if (!r) {
+            dout.append(el('span', 'bx-path-duelerr', '对局引擎未加载'));
+          } else {
+            dout.append(el('div', 'bx-path-duelline',
+              '最优首发：' + r.leadName));
+            dout.append(el('div', 'bx-path-duelline',
+              '胜 ' + r.wins + '/' + r.total + ' 种对方开局' +
+              (r.worstLeft > 0 ? ' · 最差还剩 ' + r.worstLeft + ' 只' : '')));
+            dout.append(el('div', 'bx-path-duelline dim',
+              '（这条路径的节奏：对手攻击 ×' + r.mods.atkF.toFixed(2) + '，我方 ×' + r.mods.atkM.toFixed(2) + '）'));
+          }
+        }
+        const open = dout.style.display !== 'none';
+        dout.style.display = open ? 'none' : 'block';
+        dbtn.textContent = open ? '⚔ 用这条打法推演对局' : '收起推演';
+      };
+      duel.append(dbtn);
+      duel.append(dout);
+      row.append(duel);
+    }
 
     // 对局推演（用计算器的 core.js 引擎，按阵容对位逐场算）
     {
