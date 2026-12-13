@@ -43,7 +43,9 @@
     {
       id: 'attr-counter', name: '消耗反制', short: '反制',
       desc: '先看属性克制，不主动交高费，等对方先亮底牌',
+      pick: ['probe-hide','probe-sell','press-drain','press-tank','build-hold','kill-cover','end-hold'],
       rules: [
+        { id:'r0', pri:10, when:{}, do:'press-on', note:'没条件命中，先压一手' },
         { id:'r1', pri:90, when:{ hp:'low', hits:'close' }, do:'panic-swap', note:'两击内会被带走就撤' },
         { id:'r2', pri:70, when:{ type:'advantage' }, do:'press-on', note:'克制关系在我这边，继续压' },
         { id:'r3', pri:50, when:{ energy:'low' }, do:'hold-energy', note:'能量见底，先聚能' }
@@ -52,7 +54,9 @@
     {
       id: 'rush', name: '速攻压制', short: '速攻',
       desc: '抢先手，开局就压血线，不留后手',
+      pick: ['probe-low','press-drain','press-trigger','build-open','build-line','kill-exec','end-line'],
       rules: [
+        { id:'r0', pri:10, when:{}, do:'press-on', note:'没条件命中，直接压' },
         { id:'r1', pri:95, when:{ first:'me' }, do:'burst', note:'我先手，直接交大招' },
         { id:'r2', pri:75, when:{ hits:'canKill' }, do:'chase-kill', note:'能杀就杀，不等' },
         { id:'r3', pri:40, when:{ energy:'high' }, do:'press-on', note:'能量满，继续压' }
@@ -61,7 +65,9 @@
     {
       id: 'first-strike', name: '先手抢场', short: '抢场',
       desc: '优先拿先手，谁快谁定节奏',
+      pick: ['probe-switch','press-signal','build-window','kill-cover','kill-exec','end-line'],
       rules: [
+        { id:'r0', pri:10, when:{}, do:'press-on', note:'没条件命中，先手压' },
         { id:'r1', pri:85, when:{ first:'me' }, do:'press-on', note:'我先手就压' },
         { id:'r2', pri:65, when:{ first:'foe' }, do:'safe-swap', note:'他先手，换能扛的' },
         { id:'r3', pri:45, when:{ phase:'probe' }, do:'test-weak', note:'开局先试探' }
@@ -70,7 +76,9 @@
     {
       id: 'trade', name: '换血兑子', short: '兑子',
       desc: '用血换回合，兑掉对方核心',
+      pick: ['probe-sell','press-break','build-open','build-cash','kill-sac','kill-margin','end-comeback'],
       rules: [
+        { id:'r0', pri:10, when:{}, do:'press-on', note:'没条件命中，换血起步' },
         { id:'r1', pri:88, when:{ role:'sweep', hits:'close' }, do:'chase-kill', note:'他的收割位快死了，兑掉' },
         { id:'r2', pri:60, when:{ hp:'mid' }, do:'press-on', note:'血够，继续换' },
         { id:'r3', pri:35, when:{ mark:'many' }, do:'bait-swap', note:'印记堆够了，诱导他换' }
@@ -79,7 +87,9 @@
     {
       id: 'target-lead', name: '针对首发', short: '针对',
       desc: '盯着对方首发配克制，一套打穿',
+      pick: ['probe-low','press-trigger','build-bait','build-line','kill-exec','end-window'],
       rules: [
+        { id:'r0', pri:10, when:{}, do:'press-on', note:'没条件命中，试探一手' },
         { id:'r1', pri:92, when:{ type:'advantage', role:'core' }, do:'press-on', note:'首发被我克，直接压' },
         { id:'r2', pri:70, when:{ intent:'likely' }, do:'bait-swap', note:'他大概率会换，先埋' },
         { id:'r3', pri:40, when:{ score:'lead' }, do:'hold-energy', note:'领先，保能量' }
@@ -88,7 +98,9 @@
     {
       id: 'balanced', name: '均衡', short: '均衡',
       desc: '不偏科，按局面给最优解',
+      pick: ['probe-low','press-drain','build-hold','build-line','kill-exec','end-hold'],
       rules: [
+        { id:'r0', pri:10, when:{}, do:'press-on', note:'没条件命中，按最优打' },
         { id:'r1', pri:80, when:{ hits:'canKill' }, do:'chase-kill', note:'能杀就杀' },
         { id:'r2', pri:60, when:{ hp:'low' }, do:'panic-swap', note:'血少就撤' },
         { id:'r3', pri:40, when:{ energy:'low' }, do:'hold-energy', note:'能量少就攒' }
@@ -121,6 +133,7 @@
     var p = PRESETS.filter(function (x) { return x.id === id; })[0] || PRESETS[0];
     return {
       id: p.id, name: p.name, basedOn: 'preset',
+      pick: p.pick ? p.pick.slice() : [],          // 这套风格偏好的策略子集
       rules: JSON.parse(JSON.stringify(p.rules)),
       mods: {},
       forks: { maxForks: 3 },
@@ -187,7 +200,10 @@
   function compileStrategies(stratIds) {
     var SP = window.STRATEGY_SPACE;
     if (!SP || !SP.STRATS) return { ok: false, rules: [], failed: [] };
-    var ids = stratIds || SP.STRATS.map(function (s) { return s.id; });
+    // 不传就全编；传了只编指定的（空数组也当全编）
+    var ids = (Array.isArray(stratIds) && stratIds.length)
+      ? stratIds
+      : SP.STRATS.map(function (s) { return s.id; });
     var rules = [], failed = [];
     ids.forEach(function (id) {
       var s = SP.STRATS.filter(function (x) { return x.id === id; })[0];

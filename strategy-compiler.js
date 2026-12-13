@@ -87,9 +87,9 @@
     var hit = (rules || []).filter(function (r) { return matchWhen(r.when, st); });
     if (!hit.length) {
       return {
-        act: 'attack', slot: 1, strategyId: null,
-        why: '没有规则命中（阶段 ' + st.phase + '）· 默认最强攻击',
-        matched: 0,
+        act: 'attack', slot: 1, strategyId: 'fallback',
+        why: '阶段 ' + st.phase + ' 无规则命中 · 默认最强攻击',
+        matched: 0, isFallback: true,
       };
     }
     hit.sort(function (a, b) { return (b.pri || 0) - (a.pri || 0); });
@@ -158,8 +158,8 @@
         turn: globalTurn,
         localTurn: turn,
         phase: phaseOfTurn(globalTurn).key,
-        myHpPct: myHpMax ? row.m : 0,
-        foeHpPct: foeHpMax ? row.f : 0,
+        myHpPct: row.m,      // 0-1 比例，永远有（不受有没有真实 hp 影响）
+        foeHpPct: row.f,
         energy: myEnergy,
         foeEnergy: 5,
         // 「下一击能杀」：对方剩余血量 ≤ 一次伤害
