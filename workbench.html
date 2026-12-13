@@ -2577,6 +2577,10 @@ pre.code {
   color: var(--mu, #8A8F98); cursor: pointer;
 }
 .bx-best-export:hover { border-color: #4D6BFE; color: #C3CDFF; }
+
+
+#bxShellBox input:focus { border-color: #4D6BFE; outline: none; }
+#bxShellBox b { color: #E8C878; }
 </style>
 </head>
 <body>
@@ -11804,6 +11808,51 @@ function bxBestPlan(stylePack) {
 }
 
 
+
+/* ---- 脚本 → shell 命令 ---- */
+var BX_SLOT_XY = {
+  skill_1: [210, 1900],
+  skill_2: [420, 1900],
+  skill_3: [640, 1900],
+  skill_4: [860, 1900],
+  switch:  [980, 1420],
+};
+
+function bxLoadCoord() {
+  try {
+    var raw = localStorage.getItem('luoke.auto.coord');
+    if (!raw) return null;
+    var d = JSON.parse(raw);
+    return (d && d.skill_1) ? d : null;
+  } catch (e) { return null; }
+}
+function bxSaveCoord(xy) {
+  try { localStorage.setItem('luoke.auto.coord', JSON.stringify(xy)); } catch (e) {}
+}
+
+function bxPlanToShell(plan, xy) {
+  var C = xy || bxLoadCoord() || BX_SLOT_XY;
+  var lines = [];
+  var batch = [];
+  plan.forEach(function (st) {
+    var key = st.act === 'switch' ? 'switch' : ('skill_' + (st.slot || 1));
+    var pos = C[key] || C.skill_1;
+    if (!pos) pos = [540, 1900];
+    batch.push('input tap ' + pos[0] + ' ' + pos[1]);
+    // 每 6 步打一条，避免单条命令太长
+    if (batch.length >= 6) { lines.push(batch.join('; ')); batch = []; }
+  });
+  if (batch.length) lines.push(batch.join('; '));
+
+  return {
+    xy: C,
+    steps: plan.length,
+    lines: lines,                                  // 分批的命令
+    oneLiner: 'su -c "' + lines.join('; sleep 1; ') + '"',
+    totalMs: plan.length * 400 + Math.max(0, lines.length - 1) * 1000,
+  };
+}
+
 /* ---- 风格博弈矩阵：minimax ---- */
 function bxGameMatrix() {
   const Core = window.Core;
@@ -11913,6 +11962,90 @@ function bxGamePanel(precomputed) {
   return wrap;
 }
 
+
+/* ---- shell 命令弹窗（含坐标校准） ---- */
+function bxShowShell(plan) {
+  var old = document.getElementById('bxShellBox');
+  if (old) old.remove();
+
+  var xy = JSON.parse(JSON.stringify(bxLoadCoord() || BX_SLOT_XY));
+  var box = document.createElement('div');
+  box.id = 'bxShellBox';
+  box.style.cssText = 'position:fixed;inset:6% 8%;z-index:99999;background:#12151C;border:1px solid #4D6BFE;border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:10px;overflow:auto';
+
+  box.innerHTML = '<div style="display:flex;align-items:center;gap:10px">'
+    + '<span style="font-size:13px;color:#C3CDFF;font-weight:700">生成 shell 命令</span>'
+    + '<span style="font-size:10px;color:#5C636F">' + plan.length + ' 步 · 需要 root（su）或 ADB</span>'
+    + '<button id="bxShellClose" style="margin-left:auto;font:11px system-ui;padding:3px 10px;border-radius:5px;background:transparent;border:1px solid #262C38;color:#8A8F98;cursor:pointer">关闭</button>'
+    + '</div>'
+    + '<div style="font-size:10px;color:#5C636F;line-height:1.8">'
+    + '坐标要按你的手机屏幕校准。默认按 1080×2400 估的，<b style="color:#E8C878">大概率不对</b>。<br>'
+    + '校准方法：手机上开「开发者选项 → 指针位置」，手指按在技能上，屏幕顶部会显示坐标，填进来。'
+    + '</div>'
+    + '<div id="bxShellCoord" style="display:grid;grid-template-columns:auto 1fr auto 1fr;gap:6px 10px;font-size:11px;color:#8A8F98"></div>'
+    + '<div style="display:flex;gap:8px">'
+    + '<button id="bxShellGen" style="font:600 11px system-ui;padding:5px 14px;border-radius:6px;background:#1D2740;border:1px solid #4D6BFE;color:#C3CDFF;cursor:pointer">生成</button>'
+    + '<button id="bxShellCopy" style="font:600 11px system-ui;padding:5px 14px;border-radius:6px;background:transparent;border:1px solid #262C38;color:#8A8F98;cursor:pointer">复制</button>'
+    + '</div>'
+    + '<pre id="bxShellOut" style="flex:1;margin:0;background:#0F1115;color:#D6D8DC;border:1px solid #262C38;border-radius:8px;padding:10px;font:11px ui-monospace,monospace;white-space:pre-wrap;overflow:auto"></pre>';
+
+  document.body.appendChild(box);
+
+  // 坐标输入
+  var coordBox = box.querySelector('#bxShellCoord');
+  var inputs = {};
+  ['skill_1', 'skill_2', 'skill_3', 'skill_4', 'switch'].forEach(function (k) {
+    var lb = document.createElement('span');
+    lb.textContent = k;
+    lb.style.color = '#9fc4ff';
+    var inp = document.createElement('input');
+    inp.value = (xy[k] || [0, 0]).join(', ');
+    inp.style.cssText = 'background:#0F1115;color:#D6D8DC;border:1px solid #262C38;border-radius:5px;padding:3px 8px;font:11px ui-monospace,monospace;width:100%';
+    coordBox.append(lb, inp);
+    inputs[k] = inp;
+  });
+
+  function readXY() {
+    var out = {};
+    Object.keys(inputs).forEach(function (k) {
+      var parts = inputs[k].value.split(',').map(function (s) { return parseInt(s.trim(), 10); });
+      if (parts.length === 2 && !isNaN(parts[0]) && !isNaN(parts[1])) out[k] = parts;
+    });
+    return out;
+  }
+
+  function render() {
+    var x = readXY();
+    var r = bxPlanToShell(plan, x);
+    var out = box.querySelector('#bxShellOut');
+    var txt = '## 分批执行（每批 ' + 6 + ' 步）\n\n';
+    r.lines.forEach(function (ln, i) {
+      txt += '# 第 ' + (i + 1) + ' 批\nsu -c "' + ln + '; sleep 1"\n\n';
+    });
+    txt += '## 一条跑完（可能被 shell 截断）\n\n' + r.oneLiner + '\n\n';
+    txt += '## 估算\n约 ' + (r.totalMs / 1000).toFixed(1) + ' 秒\n\n';
+    txt += '## ADB 替代（不用 root）\n';
+    r.lines.forEach(function (ln, i) {
+      txt += 'adb shell "' + ln + '; sleep 1"\n';
+    });
+    out.textContent = txt;
+  }
+
+  box.querySelector('#bxShellGen').onclick = function () { bxSaveCoord(readXY()); render(); };
+  box.querySelector('#bxShellCopy').onclick = function () {
+    var txt = box.querySelector('#bxShellOut').textContent;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(txt).then(function () {
+        box.querySelector('#bxShellCopy').textContent = '已复制';
+        setTimeout(function () { box.querySelector('#bxShellCopy').textContent = '复制'; }, 1500);
+      }).catch(function () { bxBestFallbackCopy(txt, function () {}); });
+    } else bxBestFallbackCopy(txt, function () {});
+  };
+  box.querySelector('#bxShellClose').onclick = function () { box.remove(); };
+
+  render();
+}
+
 function bxBestPanel(stylePack) {
   const wrap = el('div', 'bx-best');
   const plan = bxBestPlan(stylePack);
@@ -11945,6 +12078,14 @@ function bxBestPanel(stylePack) {
       }
     };
     hd.append(exp);
+
+    const cmd = el('button', 'bx-best-export', '命令');
+    cmd.title = '生成 shell 命令（给牛牛 / ADB）';
+    cmd.onclick = function (ev) {
+      ev.stopPropagation();
+      bxShowShell(plan);
+    };
+    hd.append(cmd);
   }
   wrap.append(hd);
 
