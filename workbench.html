@@ -2513,6 +2513,70 @@ pre.code {
 .bx-best-ico-img i {
   display: none;
 }
+
+
+/* 最佳脚本：策略来源标签 */
+.bx-best-rule {
+  font: 700 8.5px ui-monospace, monospace;
+  color: #E8C878; background: rgba(242,195,107,.12);
+  padding: 1px 6px; border-radius: 3px; flex: none;
+  max-width: 120px; overflow: hidden; text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+
+/* ---- 风格博弈矩阵 ---- */
+.bx-game { margin-top: 10px; }
+.bx-game-best {
+  margin-left: auto; font-size: 10px; padding: 2px 9px; border-radius: 5px;
+  background: rgba(47,191,113,.14); color: #7DDDA8; font-weight: 700;
+}
+
+.bx-gm {
+  width: 100%; border-collapse: collapse; font-size: 10.5px;
+  margin: 4px 0 8px;
+}
+.bx-gm th, .bx-gm td {
+  border: 1px solid var(--ln, #262C38);
+  padding: 5px 7px; text-align: center;
+}
+.bx-gm thead th {
+  background: rgba(255,255,255,.03); color: var(--mu, #8A8F98);
+  font-size: 9.5px; font-weight: 600;
+}
+.bx-gm .corner { text-align: left; font-size: 9px; color: var(--di, #5C636F); }
+.bx-gm .rowh {
+  text-align: left; background: rgba(255,255,255,.02);
+  color: var(--tx, #D6D8DC); font-weight: 600; font-size: 10.5px;
+}
+.bx-gm .worstcol { color: #F0A08C; font-size: 9.5px; }
+
+.bx-gm td.good { background: rgba(47,191,113,.10); color: #7DDDA8; }
+.bx-gm td.mid  { background: rgba(232,162,58,.08); color: #E8C878; }
+.bx-gm td.bad  { background: rgba(224,99,74,.10); color: #F0A08C; }
+.bx-gm td.worst { box-shadow: inset 0 0 0 1px rgba(224,99,74,.5); }
+.bx-gm td.worstval { font-weight: 800; color: #F0A08C; }
+
+.bx-gm tr.best .rowh {
+  background: rgba(47,191,113,.10); color: #7DDDA8;
+}
+
+.bx-gm-concl {
+  font-size: 10.5px; color: var(--mu, #8A8F98);
+  padding: 8px 11px; border-radius: 7px;
+  background: rgba(47,191,113,.05);
+  border: 1px solid rgba(47,191,113,.18);
+  line-height: 1.7;
+}
+
+
+.bx-best-export {
+  margin-left: auto; font: 600 10px system-ui;
+  padding: 3px 11px; border-radius: 5px;
+  background: transparent; border: 1px solid var(--ln, #262C38);
+  color: var(--mu, #8A8F98); cursor: pointer;
+}
+.bx-best-export:hover { border-color: #4D6BFE; color: #C3CDFF; }
 </style>
 </head>
 <body>
@@ -6885,42 +6949,76 @@ window.LK_SKILL_CARDS = {"101065":"data:image/webp;base64,UklGRlQHAABXRUJQVlA4WA
     };
 
     let m = hm, f = hf, rounds = 0;
+    const log = [];
     while (m > EPS && f > EPS && rounds < 99) {
       rounds++;
+      let dealtM = 0, dealtF = 0;   // 本回合：我打掉他多少 / 他打掉我多少
       for (const who of order) {
         if (m <= EPS || f <= EPS) break;
-        if (who === 1) f -= hit(dm, M.atkM);
-        else           m -= hit(df, M.atkF);
+        if (who === 1) { const d = hit(dm, M.atkM); f -= d; dealtM += d; }
+        else           { const d = hit(df, M.atkF); m -= d; dealtF += d; }
       }
       if (m > EPS && f > EPS) {          // 状态持续伤害
         m -= M.dotM;
         f -= M.dotF;
       }
+      log.push({ r: rounds, m: Math.max(m, 0), f: Math.max(f, 0), dM: dealtM, dF: dealtF });
     }
-    return { win: m > EPS, m: Math.max(m, 0), f: Math.max(f, 0), fast, rounds };
+    return { win: m > EPS, m: Math.max(m, 0), f: Math.max(f, 0), fast, rounds, log };
   }
 
   /* ========== 4. 换人策略 ========== */
   const fastEnough = (spM, spF) => spM > spF;
 
-  function scoreFoe(i, k) {                       // 对方第 k 只对我方 i 的优劣
+  /* 风格权重：只影响「换人偏好」，不改伤害/几击
+   * aggressive: 优先能杀的（看重几击差）
+   * tank:       优先血厚的（尽量少吃伤害）
+   * info:       优先能拿到信息的（速度差 / 属性）
+   * 空 style 时全部权重为 0，与原来完全一致
+   */
+  function styleW(style) {
+    const s = style || {};
+    const kind = s.kind || s.id || '';
+    if (kind === 'rush' || kind === 'aggressive') return { kill: 1.0, tank: -0.5, spd: 0.3 };
+    if (kind === 'trade')        return { kill: 0.2, tank: 1.0, spd: 0 };
+    if (kind === 'first-strike') return { kill: 0,   tank: -0.2, spd: 1.2 };
+    if (kind === 'attr-counter') return { kill: 0.3, tank: 0.8, spd: 0 };
+    if (kind === 'target-lead')  return { kill: 0.8, tank: 0,  spd: 0.2 };
+    return { kill: 0, tank: 0, spd: 0 };
+  }
+
+  function scoreFoe(i, k, style) {                 // 对方第 k 只对我方 i 的优劣
     const a = DATA.T[i][k][0], b = DATA.T[i][k][1];
     const win = b < a || (a === b && DATA.foe[k].spd > DATA.my[i].spd);
-    return win ? 100 + (b - a) : -(a - b);
+    const base = win ? 100 + (b - a) : -(a - b);
+    const w = styleW(style);
+    if (!w.kill && !w.tank && !w.spd) return base;
+    const SCALE = 12;                              // 权重放大，能翻过 base 的 100 分门槛
+    const killAmp = (a - b) * w.kill * SCALE;
+    const tankAmp = (b - a) * w.tank * SCALE;
+    const spdAmp = (DATA.foe[k].spd - DATA.my[i].spd) / 100 * w.spd * SCALE;
+    return base + killAmp + tankAmp + spdAmp;
   }
-  function scoreMe(k, j) {                        // 我方第 k 只对对方 j 的优劣
+  function scoreMe(k, j, style) {                  // 我方第 k 只对对方 j 的优劣
     const a = DATA.T[k][j][0], b = DATA.T[k][j][1];
     const win = a < b || (a === b && DATA.my[k].spd > DATA.foe[j].spd);
-    return win ? 100 + (b - a) : -(b - a);
+    const base = win ? 100 + (b - a) : -(b - a);
+    const w = styleW(style);
+    if (!w.kill && !w.tank && !w.spd) return base;
+    const SCALE = 12;
+    const killAmp = (b - a) * w.kill * SCALE;
+    const tankAmp = (a - b) * w.tank * SCALE;
+    const spdAmp = (DATA.my[k].spd - DATA.foe[j].spd) / 100 * w.spd * SCALE;
+    return base + killAmp + tankAmp + spdAmp;
   }
-  function bestForFoe(hf, i) {
+  function bestForFoe(hf, i, style) {
     let best = -1, bs = -1e9;
-    for (const k of alive(hf)) { const s = scoreFoe(i, k); if (s > bs) { bs = s; best = k; } }
+    for (const k of alive(hf)) { const s = scoreFoe(i, k, style); if (s > bs) { bs = s; best = k; } }
     return best;
   }
-  function bestForMe(hm, j) {
+  function bestForMe(hm, j, style) {
     let best = -1, bs = -1e9;
-    for (const k of alive(hm)) { const s = scoreMe(k, j); if (s > bs) { bs = s; best = k; } }
+    for (const k of alive(hm)) { const s = scoreMe(k, j, style); if (s > bs) { bs = s; best = k; } }
     return best;
   }
   function pickForFoe(hf, i, rng, greedy) {
@@ -6966,8 +7064,11 @@ window.LK_SKILL_CARDS = {"101065":"data:image/webp;base64,UklGRlQHAABXRUJQVlA4WA
   /* ========== 6. 确定性路径 ========== */
   const DET = (mods) => ({ mods, variance: 0, crit: 0, rng: () => 0.5 });
 
-  function path(leadM, leadF, mods) {
+  function path(leadM, leadF, mods, style, foeStyle) {
     const o = DET(mods);
+    // style 影响我方换人偏好，foeStyle 影响对方换人偏好；不传 foeStyle 时对方用默认
+    const sMine = style || null;
+    const sFoe = foeStyle === undefined ? null : foeStyle;
     const hm = DATA.my.map(() => 1), hf = DATA.foe.map(() => 1);
     let i = leadM, j = leadF;
     const steps = [];
@@ -6978,19 +7079,19 @@ window.LK_SKILL_CARDS = {"101065":"data:image/webp;base64,UklGRlQHAABXRUJQVlA4WA
       hm[i] = d.m; hf[j] = d.f;
       if (d.win) {
         if (!alive(hf).length) break;
-        const k = bestForFoe(hf, i);
+        const k = bestForFoe(hf, i, sFoe);
         steps[steps.length - 1].link = {
           side: 'foe', out: DATA.foe[j].n, in: DATA.foe[k].n,
-          why: scoreFoe(i, k) >= 100 ? '针对你场上的 ' + DATA.my[i].n + '，它是最优解'
+          why: scoreFoe(i, k, sFoe) >= 100 ? '针对你场上的 ' + DATA.my[i].n + '，它是最优解'
                                      : '对方已没人能赢 ' + DATA.my[i].n + '，派它消耗'
         };
         j = k;
       } else {
         if (!alive(hm).length) break;
-        const k = bestForMe(hm, j);
+        const k = bestForMe(hm, j, sMine);
         steps[steps.length - 1].link = {
           side: 'me', out: DATA.my[i].n, in: DATA.my[k].n,
-          why: scoreMe(k, j) >= 100 ? '能赢 ' + DATA.foe[j].n + ' 且剩血最多'
+          why: scoreMe(k, j, sMine) >= 100 ? '能赢 ' + DATA.foe[j].n + ' 且剩血最多'
                                     : '剩下的人都赢不了，派它消耗掉 ' + DATA.foe[j].n
         };
         i = k;
@@ -6998,6 +7099,137 @@ window.LK_SKILL_CARDS = {"101065":"data:image/webp;base64,UklGRlQHAABXRUJQVlA4WA
     }
     const lm = alive(hm).length, lf = alive(hf).length;
     return { steps, hm, hf, win: lm > 0, left: Math.max(lm, lf) };
+  }
+
+  /* ========== 6.4 技能级逐回合模拟（simDuel） ==========
+   * 用 T 表反推每击伤害，再按技能威力比例缩放。
+   * 规则：每回合双方各选「能量够的最高威力技能」，同时结算。
+   * 这是「最优走法」的一条线，不是所有可能。
+   */
+  function pickSkill(skills, energy) {
+    if (!skills || !skills.length) return null;
+    const usable = skills.filter(s => (s.c || 0) <= energy);
+    if (!usable.length) return null;
+    return usable[0];   // 调用方保证已按威力降序
+  }
+
+  function simDuel(ai, aj, opt) {
+    const o = opt || {};
+    const A = DATA.my[ai], B = DATA.foe[aj];
+    if (!A || !B || !A.skills || !B.skills) return null;
+    const T = DATA.T && DATA.T[ai] && DATA.T[ai][aj];
+    if (!T) return null;
+
+    const bestA = A.skills[0], bestB = B.skills[0];
+    const hpA = Number(A.hp) || 0, hpB = Number(B.hp) || 0;
+    if (!hpA || !hpB) return null;
+
+    const dmgA0 = hpB / Math.max(1, T[0]);
+    const dmgB0 = hpA / Math.max(1, T[1]);
+    const scaleA = dmgA0 / Math.max(1, bestA.p);
+    const scaleB = dmgB0 / Math.max(1, bestB.p);
+
+    let ahp = hpA, bhp = hpB;
+    let aen = o.energyStart == null ? 5 : o.energyStart;
+    let ben = aen;
+    const log = [];
+    const maxTurns = o.maxTurns || 15;
+
+    for (let turn = 1; turn <= maxTurns && ahp > 0 && bhp > 0; turn++) {
+      const aS = pickSkill(A.skills, aen);
+      const bS = pickSkill(B.skills, ben);
+
+      let aDmg = 0, bDmg = 0;
+      if (aS) { aen -= (aS.c || 0); aDmg = Math.round(aS.p * scaleA); }
+      if (bS) { ben -= (bS.c || 0); bDmg = Math.round(bS.p * scaleB); }
+
+      bhp = Math.max(0, bhp - aDmg);
+      ahp = Math.max(0, ahp - bDmg);
+      aen = Math.min(10, aen + 2);
+      ben = Math.min(10, ben + 2);
+
+      log.push({
+        t: turn,
+        a: aS ? aS.n : '聚能', aDmg: aDmg,
+        b: bS ? bS.n : '聚能', bDmg: bDmg,
+        ahp: ahp, bhp: bhp, aen: aen, ben: ben,
+      });
+    }
+
+    return {
+      A: { n: A.n, t: A.t, hp: hpA },
+      B: { n: B.n, t: B.t, hp: hpB },
+      log: log,
+      ahp: ahp, bhp: bhp,
+      win: bhp <= 0 && ahp > 0,
+      turns: log.length,
+    };
+  }
+
+  /* ========== 6.5 路径 + 岔路（route） ==========
+   * 主线 = path()，与原来完全一致。
+   * 岔路 = 换一个对方首发再算一条，只保留「结局差异最大」的前 N 条。
+   * opts: { mods, maxForks, keepSameResult }
+   */
+  function route(leadM, leadF, opts) {
+    const o = opts || {};
+    const mods = o.mods;
+    const maxForks = o.maxForks == null ? 3 : o.maxForks;
+
+    const style = o.style || null;
+    const foeStyle = o.foeStyle || null;
+    const main = path(leadM, leadF, mods, style, foeStyle);
+    const turnsOf = (steps) => steps.reduce((a, s) => a + (s.rounds || 0), 0);
+    const mainTurns = turnsOf(main.steps);
+
+    const forks = [];
+    if (maxForks > 0) {
+      DATAFOE: for (let k = 0; k < DATA.foe.length; k++) {
+        if (k === leadF) continue;
+        if (DATA.foe[k].n === DATA.foe[leadF].n) continue;
+        let p2;
+        try { p2 = path(leadM, k, mods, style, foeStyle); } catch (e) { continue; }
+        const t2 = turnsOf(p2.steps);
+        forks.push({
+          kind: 'foe-swap',
+          at: 0,
+          label: '对方首发 ' + DATA.foe[k].n,
+          toLead: k,
+          steps: p2.steps,
+          win: p2.win,
+          left: p2.left,
+          turns: t2,
+          // 代价差（真实量，不编百分比）
+          delta: {
+            win: p2.win === main.win ? null : (main.win ? '胜 → 负' : '负 → 胜'),
+            left: p2.left - main.left,
+            turns: t2 - mainTurns,
+          },
+        });
+      }
+
+      // 排序：先按「结局变化」再按「剩余差」
+      forks.sort(function (a, b) {
+        const aw = a.delta.win ? 1 : 0, bw = b.delta.win ? 1 : 0;
+        if (aw !== bw) return bw - aw;
+        return Math.abs(b.delta.left) - Math.abs(a.delta.left);
+      });
+
+      // 去掉「和主线一样」的
+      const filtered = o.keepSameResult ? forks : forks.filter(function (f) {
+        return f.delta.win || f.delta.left !== 0 || Math.abs(f.delta.turns) >= 2;
+      });
+      forks.length = 0;
+      Array.prototype.push.apply(forks, filtered.slice(0, maxForks));
+    }
+
+    return {
+      steps: main.steps,
+      win: main.win,
+      left: main.left,
+      turns: mainTurns,
+      forks: forks,
+    };
   }
 
   /* ========== 7. 矩阵 ========== */
@@ -7130,7 +7362,7 @@ window.LK_SKILL_CARDS = {"101065":"data:image/webp;base64,UklGRlQHAABXRUJQVlA4WA
     EPS, sum, clamp, sig, alive, mulberry32,
     DEFAULT_DATA, DEFAULT_MODS, STATUS, WEATHER,
     setData, getData, effMods,
-    duel, battle, winRate, path,
+    duel, battle, winRate, path, route, simDuel,
     classify, matrixCells, leadReport,
     feats, fit, predict, train,
     scoreFoe, scoreMe, bestForFoe, bestForMe
@@ -7175,6 +7407,10 @@ window.LK_SKILL_CARDS = {"101065":"data:image/webp;base64,UklGRlQHAABXRUJQVlA4WA
     var d = load();
     if (!d) return null;
     var base = window.Core.getData();
+    // 保留每只精灵的血量和技能（技能级模拟要用）
+    d.my = d.my.map(function (x) { return { n: x.n, t: x.t, spd: x.spd, hp: x.hp, skills: x.skills }; });
+    d.foe = d.foe.map(function (x) { return { n: x.n, t: x.t, spd: x.spd, hp: x.hp, skills: x.skills }; });
+
     window.Core.setData({
       my: d.my,
       foe: d.foe,
@@ -11377,6 +11613,7 @@ function renderBoardPage() {
   host.append(seqBar);
 
   host.append(bxBestPanel());
+  host.append(bxGamePanel());
 
   const code = el('pre', 'bx-code');
   code.id = 'bxCodePanel';
@@ -11489,57 +11726,185 @@ function bxBestPlan() {
   const out = [];
   try {
     const Core = window.Core;
-    if (!Core) return out;
+    const SC = window.StrategyCompiler;
+    const SP = window.StylePack;
+    if (!Core || !SC || !SP) return out;
+
     const D = Core.getData();
     if (!D || !D.my || !D.foe) return out;
 
-    const p = Core.path(0, 0);
-    if (!p || !p.steps) return out;
+    // 1) 把手册 27 条策略编译成规则
+    const comp = SP.compileStrategies();
+    if (!comp || !comp.rules.length) return out;
 
-    let gTurn = 1;   // 全局回合号
+    // 2) 用当前风格过滤（有 picked 就只留选中的）
+    const style = (typeof window.StylePack.load === 'function') ? window.StylePack.load() : null;
+    const picked = (style && Array.isArray(style.picked) && style.picked.length) ? style.picked : null;
+    const rules = picked
+      ? comp.rules.filter(r => picked.indexOf(r.strategyId) >= 0)
+      : comp.rules;
 
-    p.steps.forEach(function (s, i) {
+    // 3) 逐场生成（先做主线，用 Core.path）
+    const path = Core.path(0, 0);
+    if (!path || !path.steps) return out;
+
+    let gTurn = 1;
+    path.steps.forEach(function (s, si) {
+      const pr = SC.buildPlan(s.i, s.j, { rules: rules, turnOffset: gTurn - 1 });
       const myN = (D.my[s.i] && D.my[s.i].n) || '?';
       const foeN = (D.foe[s.j] && D.foe[s.j].n) || '?';
-      const pair = D.T && D.T[s.i] && D.T[s.i][s.j];
-      const myHits = pair ? pair[0] : 0;
-      const foeHits = pair ? pair[1] : 0;
-      const rounds = s.rounds || 1;
+
+      // 这一场的回合范围
+      const rounds = (pr.ok && pr.plan.length) ? pr.plan.length : (s.rounds || 1);
       const fromTurn = gTurn;
       const toTurn = gTurn + rounds - 1;
 
-      if (s.win) {
-        // 每次 tap 对应一个回合
-        for (let k = 0; k < rounds; k++) {
+      if (pr.ok && pr.plan.length) {
+        pr.plan.forEach(function (p) {
           out.push({
-            match: i + 1,
-            turn: fromTurn + k,
-            turnRange: fromTurn + '–' + toTurn,
+            match: si + 1,
+            turn: p.turn,
             matchFrom: fromTurn,
             matchTo: toTurn,
-            act: 'tap', slot: 1,
-            label: 'tap skill_1',
-            why: myN + ' 打 ' + foeN + '（' + myHits + ' 击可杀）',
-            risk: s.bm < 0.35 ? 'warn' : '',
+            act: p.act,
+            slot: p.slot,
+            label: 'tap ' + (p.act === 'switch' ? 'switch' : 'skill_' + p.slot),
+            actCn: p.actCn,
+            strategyId: p.strategyId,
+            why: p.why + ' · ' + myN + ' vs ' + foeN,
+            dmg: p.dmg,
+            foeHp: p.foeHp,
+            risk: p.act === 'switch' ? 'bad' : (p.myHpPct < 0.25 ? 'warn' : ''),
           });
-        }
+        });
       } else {
+        // 推演失败：出一步兜底
         out.push({
-          match: i + 1,
-          turn: fromTurn,
-          turnRange: fromTurn + '–' + toTurn,
-          matchFrom: fromTurn,
-          matchTo: toTurn,
-          act: 'tap', slot: 4,
-          label: 'tap switch',
-          why: myN + ' 打 ' + foeN + ' 会被反杀（' + myHits + ' vs ' + foeHits + ' 击）',
-          risk: 'bad',
+          match: si + 1, turn: fromTurn, matchFrom: fromTurn, matchTo: toTurn,
+          act: s.win ? 'attack' : 'switch', slot: s.win ? 1 : 4,
+          label: s.win ? 'tap skill_1' : 'tap switch',
+          actCn: s.win ? '攻击' : '换人',
+          strategyId: null,
+          why: (s.win ? '推演胜，直接打' : '推演负，先换人') + ' · ' + myN + ' vs ' + foeN,
+          risk: s.win ? '' : 'bad',
         });
       }
       gTurn += rounds;
     });
-  } catch (e) {}
+  } catch (e) {
+    console.error('[bxBestPlan]', e);
+  }
   return out;
+}
+
+
+/* ---- 风格博弈矩阵：minimax ---- */
+function bxGameMatrix() {
+  const Core = window.Core;
+  const SP = window.StylePack;
+  if (!Core || !SP) return null;
+
+  const D = Core.getData();
+  if (!D || !D.my || !D.foe) return null;
+
+  const presets = SP.PRESETS.filter(p => p.id !== 'balanced');
+  const all = SP.PRESETS;   // 含均衡做基准
+
+  const rows = presets.map(function (a) {
+    const row = all.map(function (b) {
+      let w = 0, n = 0;
+      for (let i = 0; i < D.my.length; i++) {
+        for (let j = 0; j < D.foe.length; j++) {
+          n++;
+          try {
+            if (Core.path(i, j, null, { id: a.id }, { id: b.id }).win) w++;
+          } catch (e) {}
+        }
+      }
+      return n ? w / n : 0;
+    });
+    const worst = Math.min.apply(null, row);
+    return { style: a, row: row, worst: worst, avg: row.reduce((x, y) => x + y, 0) / row.length };
+  });
+
+  rows.sort(function (x, y) { return y.worst - x.worst; });
+  return { rows: rows, cols: all, best: rows[0] };
+}
+
+function bxGamePanel() {
+  const wrap = el('div', 'bx-best bx-game');
+  const m = bxGameMatrix();
+
+  const hd = el('div', 'bx-best-hd');
+  const caret = el('span', 'bx-best-caret', '▾');
+  hd.append(caret);
+  hd.append(el('span', 'bx-best-t', '风格博弈'));
+  if (m) {
+    hd.append(el('span', 'bx-best-s',
+      m.rows.length + ' 种打法 × ' + m.cols.length + ' 种对手 · 按「最坏情况」排序'));
+    const best = m.best;
+    hd.append(el('span', 'bx-game-best',
+      '推荐 ' + best.style.name + ' · 最坏 ' + Math.round(best.worst * 100) + '%'));
+  } else {
+    hd.append(el('span', 'bx-best-s', '数据不足'));
+  }
+  wrap.append(hd);
+
+  const body = el('div', 'bx-best-body');
+  if (!m) {
+    body.append(el('div', 'bx-best-empty', '需要计算器的双方阵容数据。'));
+  } else {
+    const tbl = el('table', 'bx-gm');
+    // 表头
+    const thead = el('thead');
+    const trh = el('tr');
+    trh.append(el('th', 'corner', '我方 \\ 对手'));
+    m.cols.forEach(function (c) { trh.append(el('th', '', c.name)); });
+    trh.append(el('th', 'worstcol', '最坏'));
+    thead.append(trh);
+    tbl.append(thead);
+
+    const tbody = el('tbody');
+    m.rows.forEach(function (r, ri) {
+      const tr = el('tr', ri === 0 ? 'best' : '');
+      const th = el('th', 'rowh', r.style.name);
+      tr.append(th);
+
+      r.row.forEach(function (v, ci) {
+        const pct = Math.round(v * 100);
+        const cls = pct >= 85 ? 'good' : pct >= 65 ? 'mid' : 'bad';
+        const td = el('td', cls, pct + '%');
+        // 标记「这一列的最坏对手」
+        if (v === r.worst) td.classList.add('worst');
+        tr.append(td);
+      });
+
+      const tw = el('td', 'worstval', Math.round(r.worst * 100) + '%');
+      tr.append(tw);
+      tbody.append(tr);
+    });
+    tbl.append(tbody);
+    body.append(tbl);
+
+    // 结论
+    const concl = el('div', 'bx-gm-concl');
+    const b = m.best;
+    const worstColIdx = b.row.indexOf(b.worst);
+    concl.append(el('span', '', '选 ' + b.style.name + '：最坏情况下（对手用 ' +
+      m.cols[worstColIdx].name + '）也能赢 ' + Math.round(b.worst * 100) + '% 的开局组合。'));
+    body.append(concl);
+  }
+  wrap.append(body);
+
+  const collapsed = BX.gameCollapsed !== false;   // 默认折叠
+  if (collapsed) { body.style.display = 'none'; caret.textContent = '▸'; }
+  hd.onclick = function () {
+    BX.gameCollapsed = !BX.gameCollapsed;
+    body.style.display = BX.gameCollapsed ? 'none' : '';
+    caret.textContent = BX.gameCollapsed ? '▸' : '▾';
+  };
+
+  return wrap;
 }
 
 function bxBestPanel() {
@@ -11555,6 +11920,23 @@ function bxBestPanel() {
   if (plan.length) {
     const bad = plan.filter(x => x.risk === 'bad').length;
     if (bad) hd.append(el('span', 'bx-best-warn', bad + ' 处风险'));
+  }
+
+  // 导出（剪贴板）
+  if (plan.length) {
+    const exp = el('button', 'bx-best-export', '导出');
+    exp.title = '把脚本复制成 JSON（给牛牛工具箱粘贴）';
+    exp.onclick = function (ev) {
+      ev.stopPropagation();
+      const json = JSON.stringify(bxBestToScript(plan), null, 2);
+      const done = function () { exp.textContent = '已复制'; setTimeout(() => { exp.textContent = '导出'; }, 1500); };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(json).then(done).catch(function () { bxBestFallbackCopy(json, done); });
+      } else {
+        bxBestFallbackCopy(json, done);
+      }
+    };
+    hd.append(exp);
   }
   wrap.append(hd);
 
@@ -11593,6 +11975,10 @@ function bxBestPanel() {
 
       row.append(el('span', 'bx-best-turn-no', 'T' + st.turn));
       row.append(el('span', 'bx-best-op', st.label));
+      if (st.strategyId) {
+        const tag = el('span', 'bx-best-rule', st.strategyId);
+        row.append(tag);
+      }
       row.append(el('span', 'bx-best-why', st.why));
       body.append(row);
     });
@@ -11675,6 +12061,544 @@ window.__bx = function () {
   }
 
   window.StyleBridge = { KEY: KEY, load: load, summary: summary, hints: hints };
+})();
+
+
+// 从 calc.js 抽取的策略体系（供 Node 使用）
+const PHASES = [
+
+    { key: "probe", label: "信息试探", color: "#3f6fa8", from: 1, to: 4 },
+    { key: "press", label: "能量压制", color: "#3f8f6a", from: 5, to: 10 },
+    { key: "build", label: "发育破局", color: "#c99a3f", from: 11, to: 16 },
+    { key: "kill", label: "兑现斩杀", color: "#c9503c", from: 17, to: 24 },
+    { key: "end", label: "残局收束", color: "#6a4a9c", from: 25, to: 50 }
+  
+];
+
+const STRATS = [
+
+    // 1 信息试探
+    { id: "probe-low", l: "L02", phase: "probe", role: "info", prim: true, name: "低费混合试探", acts: ["attack"],
+      desc: "交替用不同费用技能，观察回应以更新对手类型信念" },
+    { id: "probe-sell", l: "L04", phase: "probe", role: "info", prim: false, name: "卖血换信息", acts: ["attack", "counter"],
+      desc: "只换能改变下一段换人/压能量决策的信息" },
+    { id: "probe-keep", l: "L06", phase: "probe", role: "info", prim: false, name: "保留能量余量", acts: ["attack", "charge"],
+      desc: "不交高费，留住下一段的行动空间" },
+    { id: "probe-hide", l: "L05", phase: "probe", role: "tank", prim: false, name: "不暴露联防轴", acts: ["attack", "counter"],
+      desc: "先观察克制关系，不提前亮出联防位" },
+    { id: "probe-switch", l: "L11", phase: "probe", role: "tank", prim: false, name: "换入止损", acts: ["switch"],
+      desc: "首发被压穿就早换，不硬吃一轮" },
+    { id: "probe-hold", l: "L05", phase: "probe", role: "sweep", prim: false, name: "藏入场条件", acts: ["charge", "switch"],
+      desc: "保能量、不空能入场、不承担伤害任务" },
+
+    // 2 能量压制
+    { id: "press-drain", l: "L07", phase: "press", role: "info", prim: true, name: "压能量逼聚能", acts: ["attack"],
+      desc: "低费/状态技压对手能量，配合地刺、打断" },
+    { id: "press-signal", l: "L07", phase: "press", role: "info", prim: false, name: "传递“我知道你在聚能”", acts: ["attack", "counter"],
+      desc: "让对手知道空过他这一轮是亏的" },
+    { id: "press-trigger", l: "L08", phase: "press", role: "info", prim: false, name: "触发策略", acts: ["attack"],
+      desc: "压到断档就转逼聚能，形成条件反射式压制" },
+    { id: "press-tank", l: "L28", phase: "press", role: "tank", prim: true, name: "切入吃伤害", acts: ["switch"],
+      desc: "在克制形成前切入，替核心挡这一轮" },
+    { id: "press-break", l: "L09", phase: "press", role: "tank", prim: false, name: "打断能量循环", acts: ["attack", "counter"],
+      desc: "把对手推向被迫聚能或被动换人" },
+    { id: "press-save", l: "L06", phase: "press", role: "sweep", prim: false, name: "能量向 5–7 靠拢", acts: ["charge"],
+      desc: "为兑现段留出 2–3 次击杀的储备" },
+
+    // 3 发育破局
+    { id: "build-pierce", l: "L12", phase: "build", role: "info", prim: false, name: "印记穿透联防", acts: ["attack"],
+      desc: "让对手轮转从获益变成送回合差" },
+    { id: "build-window", l: "L07", phase: "build", role: "info", prim: false, name: "创造安全入场", acts: ["attack", "switch"],
+      desc: "为收割位铺一个不吃伤害的上场口" },
+    { id: "build-bait", l: "L17", phase: "build", role: "info", prim: false, name: "诱骗聚能或换人", acts: ["attack"],
+      desc: "用假压力诱发对手错误决策" },
+    { id: "build-hold", l: "L14", phase: "build", role: "tank", prim: true, name: "维持联防轴", acts: ["counter", "switch"],
+      desc: "不让己方核心被压穿" },
+    { id: "build-open", l: "L14", phase: "build", role: "tank", prim: false, name: "一轮破局行动", acts: ["attack"],
+      desc: "打穿对手联防，制造结构性缺口" },
+    { id: "build-line", l: "L18", phase: "build", role: "sweep", prim: true, name: "确认斩杀线", acts: ["attack"],
+      desc: "星陨 10 层、冻结 6–8 层这类可兑现的线" },
+    { id: "build-cash", l: "L16", phase: "build", role: "sweep", prim: false, name: "提前兑现判断", acts: ["switch", "attack"],
+      desc: "进线就兑现，不因发育未满而错过窗口" },
+
+    // 4 兑现斩杀
+    { id: "kill-sac", l: "L19", phase: "kill", role: "info", prim: false, name: "牺牲保先手", acts: ["counter", "attack"],
+      desc: "用一只换收割位的出手顺序" },
+    { id: "kill-cover", l: "L21", phase: "kill", role: "tank", prim: true, name: "先手联防夺回顺序", acts: ["counter", "switch"],
+      desc: "后手不强行兑现，先用联防抢回顺序" },
+    { id: "kill-exec", l: "L19", phase: "kill", role: "sweep", prim: true, name: "先手兑现", acts: ["attack"],
+      desc: "每击先问：能不能在他反应前完成击杀" },
+    { id: "kill-margin", l: "L18", phase: "kill", role: "sweep", prim: false, name: "斩杀留余量", acts: ["attack"],
+      desc: "给伤害波动与残留血量留缓冲" },
+
+    // 5 残局
+    { id: "end-window", l: "L25", phase: "end", role: "info", prim: true, name: "制造错误聚能窗口", acts: ["attack", "counter"],
+      desc: "残局里一次被先手打断的聚能等于送赛点" },
+    { id: "end-hold", l: "L20", phase: "end", role: "tank", prim: false, name: "领先先消耗", acts: ["counter", "switch"],
+      desc: "领先 1 点魔力值时，用联防消耗而不是对攻" },
+    { id: "end-comeback", l: "L11", phase: "end", role: "tank", prim: false, name: "换人反杀", acts: ["switch"],
+      desc: "落后时用换人先手权制造反杀窗口" },
+    { id: "end-line", l: "L27", phase: "end", role: "sweep", prim: true, name: "拼速前定线", acts: ["attack", "charge"],
+      desc: "把胜负推到确定线，别交给同速随机" }
+];
+
+// 提供给对战路径页用
+window.STRATEGY_SPACE = { PHASES, STRATS };
+
+
+/* style-pack.js · 作战风格包（StylePack）
+ *
+ * 设计决定（见 docs/对局路径-架构设计.md §0-D2）：
+ *   风格不调数值，只改「怎么选」。
+ *   风格永远不许改 T 表（几击）—— 伤害只在 core.js 里算。
+ *
+ * 结构：
+ *   { id, name, basedOn, rules:[{id,pri,when,do,note}], mods, forks }
+ *   when / do 都是纯数据枚举，能 JSON 序列化、能贴 URL、能给装配台读。
+ *
+ * 这一版只做一件事：规则影响 route() 的岔路取舍。
+ * 需要真正的「每回合按规则决策」要等 Core.duel 支持 style 参数（下一步）。
+ */
+(function () {
+  // ---- 谓词（和数据反推出来的 10 个一致） ----
+  var PREDS = {
+    phase:    { label: '阶段',          vals: ['probe','press','build','kill','end'] },
+    energy:   { label: '能量',          vals: ['low','mid','high','full'] },
+    hp:       { label: '血线',          vals: ['low','mid','high'] },
+    hits:     { label: '几击/斩杀线',   vals: ['canKill','notYet','close'] },
+    first:    { label: '先手权',        vals: ['me','foe','even'] },
+    role:     { label: '定位',          vals: ['core','tank','sweep'] },
+    type:     { label: '属性克制',      vals: ['advantage','disadvantage','neutral'] },
+    mark:     { label: '印记/层数',     vals: ['none','some','many'] },
+    score:    { label: '比分/魔力值',   vals: ['lead','tie','behind'] },
+    intent:   { label: '对手换人意图',  vals: ['likely','unlikely'] }
+  };
+
+  // ---- 动作（do 的枚举） ----
+  var ACTIONS = {
+    'press-on':     '继续压（不换）',
+    'panic-swap':   '撤下止损',
+    'safe-swap':    '换入能赢的',
+    'hold-energy':  '保留能量',
+    'burst':        '交大招兑现',
+    'test-weak':    '试探弱点',
+    'bait-swap':    '诱导换人',
+    'chase-kill':   '追斩杀线'
+  };
+
+  // ---- 预设（6 个） ----
+  var PRESETS = [
+    {
+      id: 'attr-counter', name: '消耗反制', short: '反制',
+      desc: '先看属性克制，不主动交高费，等对方先亮底牌',
+      rules: [
+        { id:'r1', pri:90, when:{ hp:'low', hits:'close' }, do:'panic-swap', note:'两击内会被带走就撤' },
+        { id:'r2', pri:70, when:{ type:'advantage' }, do:'press-on', note:'克制关系在我这边，继续压' },
+        { id:'r3', pri:50, when:{ energy:'low' }, do:'hold-energy', note:'能量见底，先聚能' }
+      ]
+    },
+    {
+      id: 'rush', name: '速攻压制', short: '速攻',
+      desc: '抢先手，开局就压血线，不留后手',
+      rules: [
+        { id:'r1', pri:95, when:{ first:'me' }, do:'burst', note:'我先手，直接交大招' },
+        { id:'r2', pri:75, when:{ hits:'canKill' }, do:'chase-kill', note:'能杀就杀，不等' },
+        { id:'r3', pri:40, when:{ energy:'high' }, do:'press-on', note:'能量满，继续压' }
+      ]
+    },
+    {
+      id: 'first-strike', name: '先手抢场', short: '抢场',
+      desc: '优先拿先手，谁快谁定节奏',
+      rules: [
+        { id:'r1', pri:85, when:{ first:'me' }, do:'press-on', note:'我先手就压' },
+        { id:'r2', pri:65, when:{ first:'foe' }, do:'safe-swap', note:'他先手，换能扛的' },
+        { id:'r3', pri:45, when:{ phase:'probe' }, do:'test-weak', note:'开局先试探' }
+      ]
+    },
+    {
+      id: 'trade', name: '换血兑子', short: '兑子',
+      desc: '用血换回合，兑掉对方核心',
+      rules: [
+        { id:'r1', pri:88, when:{ role:'sweep', hits:'close' }, do:'chase-kill', note:'他的收割位快死了，兑掉' },
+        { id:'r2', pri:60, when:{ hp:'mid' }, do:'press-on', note:'血够，继续换' },
+        { id:'r3', pri:35, when:{ mark:'many' }, do:'bait-swap', note:'印记堆够了，诱导他换' }
+      ]
+    },
+    {
+      id: 'target-lead', name: '针对首发', short: '针对',
+      desc: '盯着对方首发配克制，一套打穿',
+      rules: [
+        { id:'r1', pri:92, when:{ type:'advantage', role:'core' }, do:'press-on', note:'首发被我克，直接压' },
+        { id:'r2', pri:70, when:{ intent:'likely' }, do:'bait-swap', note:'他大概率会换，先埋' },
+        { id:'r3', pri:40, when:{ score:'lead' }, do:'hold-energy', note:'领先，保能量' }
+      ]
+    },
+    {
+      id: 'balanced', name: '均衡', short: '均衡',
+      desc: '不偏科，按局面给最优解',
+      rules: [
+        { id:'r1', pri:80, when:{ hits:'canKill' }, do:'chase-kill', note:'能杀就杀' },
+        { id:'r2', pri:60, when:{ hp:'low' }, do:'panic-swap', note:'血少就撤' },
+        { id:'r3', pri:40, when:{ energy:'low' }, do:'hold-energy', note:'能量少就攒' }
+      ]
+    }
+  ];
+
+  // ---- 存储 ----
+  var KEY = 'luoke.style.pack';
+
+  function load() {
+    try {
+      var raw = localStorage.getItem(KEY);
+      if (!raw) return null;
+      var d = JSON.parse(raw);
+      return (d && Array.isArray(d.rules)) ? d : null;
+    } catch (e) { return null; }
+  }
+
+  function save(pack) {
+    try {
+      pack.v = (Number(pack.v) || 0) + 1;
+      pack.at = Date.now();
+      localStorage.setItem(KEY, JSON.stringify(pack));
+      return true;
+    } catch (e) { return false; }
+  }
+
+  function fromPreset(id) {
+    var p = PRESETS.filter(function (x) { return x.id === id; })[0] || PRESETS[0];
+    return {
+      id: p.id, name: p.name, basedOn: 'preset',
+      rules: JSON.parse(JSON.stringify(p.rules)),
+      mods: {},
+      forks: { maxForks: 3 },
+      v: 0
+    };
+  }
+
+  // ---- 编译器：把 rule 的 when 翻成可读条件 ----
+  function describeWhen(when) {
+    if (!when) return '无';
+    var parts = [];
+    Object.keys(when).forEach(function (k) {
+      var p = PREDS[k];
+      var label = p ? p.label : k;
+      parts.push(label + ' = ' + when[k]);
+    });
+    return parts.join(' 且 ') || '无';
+  }
+
+  /** 策略 → 规则（编译器）
+   * 每条策略必须能编出「至少一条可执行规则」，否则算表达不了。
+   * 映射：
+   *   phase  → when.phase
+   *   role   → when.role
+   *   prim   → pri +10（主策略优先）
+   *   acts[] → do（取第一个动作）
+   */
+  var ACT_TO_DO = {
+    'attack':  'press-on',
+    'charge':  'hold-energy',
+    'counter': 'safe-swap',
+    'switch':  'panic-swap',
+  };
+
+  function compileStrategy(s) {
+    if (!s || !s.id) return null;
+    var when = {};
+    if (s.phase) when.phase = s.phase;
+    if (s.role) when.role = s.role;
+
+    // 从 desc 里补更多条件（关键词 → 谓词）
+    var desc = s.desc || '';
+    if (/能量|聚能|高费|低费/.test(desc)) when.energy = /低费/.test(desc) ? 'low' : 'high';
+    if (/血|止损|压穿/.test(desc)) when.hp = 'low';
+    if (/斩杀|兑现|收割/.test(desc)) when.hits = 'canKill';
+    if (/先手|后手/.test(desc)) when.first = 'me';
+    if (/换人|反制/.test(desc)) when.intent = 'likely';
+    if (/克制|属性|穿透/.test(desc)) when.type = 'advantage';
+    if (/印记|星陨|冻结|层/.test(desc)) when.mark = 'some';
+    if (/魔力值|领先|落后|赛点/.test(desc)) when.score = 'lead';
+
+    var act = (s.acts && s.acts[0]) || 'attack';
+    return {
+      id: 'auto-' + s.id,
+      strategyId: s.id,
+      pri: 50 + (s.prim ? 10 : 0) + (when.phase === 'kill' ? 15 : 0),
+      when: when,
+      do: ACT_TO_DO[act] || 'press-on',
+      note: s.name,
+    };
+  }
+
+  /** 把一组策略编译成 StylePack 规则集 */
+  function compileStrategies(stratIds) {
+    var SP = window.STRATEGY_SPACE;
+    if (!SP || !SP.STRATS) return { ok: false, rules: [], failed: [] };
+    var ids = stratIds || SP.STRATS.map(function (s) { return s.id; });
+    var rules = [], failed = [];
+    ids.forEach(function (id) {
+      var s = SP.STRATS.filter(function (x) { return x.id === id; })[0];
+      if (!s) { failed.push(id); return; }
+      var r = compileStrategy(s);
+      if (r && r.when && Object.keys(r.when).length) rules.push(r);
+      else failed.push(id);
+    });
+    rules.sort(function (a, b) { return b.pri - a.pri; });
+    return { ok: failed.length === 0, rules: rules, failed: failed };
+  }
+
+  /** 规则 → 对 route() 的影响（这一版只影响岔路取舍） */
+  function compile(pack) {
+    var rules = (pack && pack.rules) || [];
+    return {
+      ruleCount: rules.length,
+      // 有多少条规则「和当前岔路相关」
+      relevant: rules.filter(function (r) {
+        return r.when && (r.when.type || r.when.first || r.when.intent);
+      }).length,
+      // 岔路数量：规则越多越保守
+      maxForks: Math.max(1, Math.min(5, (pack && pack.forks && pack.forks.maxForks) || 3)),
+      // 排序偏好：针对首发的风格，更关注结局变化
+      preferOutcome: rules.some(function (r) { return r.when && r.when.type; }),
+    };
+  }
+
+  window.StylePack = {
+    PREDS: PREDS,
+    ACTIONS: ACTIONS,
+    PRESETS: PRESETS,
+    KEY: KEY,
+    load: load,
+    save: save,
+    fromPreset: fromPreset,
+    describeWhen: describeWhen,
+    compile: compile,
+    compileStrategy: compileStrategy,
+    compileStrategies: compileStrategies,
+  };
+})();
+
+
+/* strategy-compiler.js · 策略 → 逐回合动作
+ *
+ * 补的这段翻译：
+ *   策略 { phase, role, acts, prim }
+ *     ↓ compileStrategy()（StylePack 已有）
+ *   规则 { pri, when, do }
+ *     ↓ decideTurn()（本文件）
+ *   动作 { act, slot, strategyId, why }
+ *     ↓ buildPlan()
+ *   脚本 [{ turn, act, slot, strategyId, why, dmg, hp }]
+ *
+ * 和 StylePack 的分工：
+ *   StylePack 负责「策略怎么变成规则」（纯数据）
+ *   本文件负责「规则怎么在真实局面上求值」（有状态）
+ */
+(function () {
+  // ---- 阶段判定 ----
+  var PHASES = [
+    { key: 'probe', from: 1,  to: 4,  label: '信息试探' },
+    { key: 'press', from: 5,  to: 10, label: '能量压制' },
+    { key: 'build', from: 11, to: 16, label: '发育破局' },
+    { key: 'kill',  from: 17, to: 24, label: '兑现斩杀' },
+    { key: 'end',   from: 25, to: 50, label: '残局收束' },
+  ];
+
+  function phaseOfTurn(turn) {
+    var t = Math.max(1, Number(turn) || 1);
+    for (var i = 0; i < PHASES.length; i++) {
+      if (t >= PHASES[i].from && t <= PHASES[i].to) return PHASES[i];
+    }
+    return PHASES[PHASES.length - 1];
+  }
+
+  // ---- 抽象动作 → 游戏动作 → 技能槽 ----
+  var DO_TO_ACT = {
+    'press-on':    'attack',
+    'chase-kill':  'attack',
+    'burst':       'attack',
+    'test-weak':   'attack',
+    'safe-swap':   'switch',
+    'panic-swap':  'switch',
+    'bait-swap':   'switch',
+    'hold-energy': 'charge',
+  };
+  var ACT_SLOT = { attack: 1, charge: 2, counter: 3, switch: 4 };
+  var ACT_CN = { attack: '攻击', charge: '聚能', counter: '应对', switch: '换人' };
+
+  // ---- 谓词求值 ----
+  // state: { turn, phase, myHpPct, foeHpPct, energy, foeEnergy, canKill, first, typeMult, fieldRole, score }
+  function matchWhen(when, st) {
+    if (!when) return true;
+    if (when.phase && when.phase !== st.phase) return false;
+    // fieldRole 为 null 表示「不知道当前是哪只的定位」，此时不过滤 role
+    if (when.role && st.fieldRole && when.role !== st.fieldRole) return false;
+
+    if (when.hp === 'low'  && st.myHpPct > 0.4) return false;
+    if (when.hp === 'mid'  && (st.myHpPct <= 0.4 || st.myHpPct > 0.75)) return false;
+    if (when.hp === 'high' && st.myHpPct <= 0.75) return false;
+
+    if (when.energy === 'low'  && st.energy > 3) return false;
+    if (when.energy === 'mid'  && (st.energy <= 3 || st.energy > 6)) return false;
+    if (when.energy === 'high' && st.energy < 7) return false;
+
+    if (when.hits === 'canKill' && !st.canKill) return false;
+    if (when.hits === 'notYet'  && st.canKill) return false;
+
+    if (when.first === 'me'  && !st.first) return false;
+    if (when.first === 'foe' && st.first) return false;
+
+    if (when.type === 'advantage'    && !(st.typeMult > 1.2)) return false;
+    if (when.type === 'disadvantage' && !(st.typeMult < 0.8)) return false;
+
+    if (when.intent === 'likely'   && !st.foeLikelySwap) return false;
+    if (when.intent === 'unlikely' && st.foeLikelySwap) return false;
+
+    if (when.score === 'lead'   && !(st.score > 0)) return false;
+    if (when.score === 'behind' && !(st.score < 0)) return false;
+
+    if (when.mark === 'some' && !(st.mark >= 3)) return false;
+    if (when.mark === 'many' && !(st.mark >= 8)) return false;
+
+    return true;
+  }
+
+  /** 单回合决策：过滤 → 按 pri 排序 → 取第一条 */
+  function decideTurn(st, rules) {
+    var hit = (rules || []).filter(function (r) { return matchWhen(r.when, st); });
+    if (!hit.length) {
+      return {
+        act: 'attack', slot: 1, strategyId: null,
+        why: '没有规则命中（阶段 ' + st.phase + '）· 默认最强攻击',
+        matched: 0,
+      };
+    }
+    hit.sort(function (a, b) { return (b.pri || 0) - (a.pri || 0); });
+    var pick = hit[0];
+    var act = DO_TO_ACT[pick.do] || 'attack';
+    return {
+      act: act,
+      slot: ACT_SLOT[act] || 1,
+      strategyId: pick.strategyId || pick.id,
+      why: pick.note || pick.do,
+      matched: hit.length,
+      rule: pick,
+    };
+  }
+
+  /** 从 StrategyPack 拿编译好的规则；没有就现编 */
+  function rulesOf(stylePack) {
+    if (!stylePack) return [];
+    if (Array.isArray(stylePack.rules) && stylePack.rules.length) {
+      // 确保有 strategyId（StylePack 编译产物带）
+      return stylePack.rules;
+    }
+    return [];
+  }
+
+  /**
+   * 生成逐回合脚本。
+   * 用 Core.duel 的 log 当骨架（它已经算了每回合双方打多少），
+   * 本函数只负责给每回合贴「该出什么招」。
+   *
+   * @param {number} ai 我方第几只
+   * @param {number} aj 对方第几只
+   * @param {object} opts { rules, maxTurns }
+   */
+  function buildPlan(ai, aj, opts) {
+    opts = opts || {};
+    var Core = window.Core;
+    if (!Core) return { ok: false, why: 'Core 未加载', plan: [] };
+
+    var D = Core.getData();
+    if (!D || !D.my || !D.foe) return { ok: false, why: '数据不全', plan: [] };
+
+    var A = D.my[ai], B = D.foe[aj];
+    if (!A || !B) return { ok: false, why: '精灵不存在', plan: [] };
+
+    var rules = opts.rules || [];
+    var maxTurns = opts.maxTurns || 20;
+    var turnOffset = Number(opts.turnOffset) || 0;   // 前面已经打了多少回合
+
+    // 单场推演（T 表就够，不需要 skills）
+    var d;
+    try { d = Core.duel(ai, aj, 1, 1, { variance: 0 }); } catch (e) { return { ok: false, why: 'duel 失败', plan: [] }; }
+    if (!d || !d.log) return { ok: false, why: 'duel 无 log', plan: [] };
+
+    var myHpMax = Number(A.hp) || 0;
+    var foeHpMax = Number(B.hp) || 0;
+    var hasHp = !!(myHpMax && foeHpMax);
+    var myEnergy = 5;
+    var plan = [];
+    var first = (A.spd || 0) > (B.spd || 0);
+
+    d.log.slice(0, maxTurns).forEach(function (row) {
+      var turn = row.r;
+      var globalTurn = turnOffset + turn;              // 全局回合号（决定阶段）
+      var st = {
+        turn: globalTurn,
+        localTurn: turn,
+        phase: phaseOfTurn(globalTurn).key,
+        myHpPct: myHpMax ? row.m : 0,
+        foeHpPct: foeHpMax ? row.f : 0,
+        energy: myEnergy,
+        foeEnergy: 5,
+        // 「下一击能杀」：对方剩余血量 ≤ 一次伤害
+        canKill: row.f > 0.001 && row.dM > 0 && row.f <= row.dM * 1.05,
+        first: first,
+        typeMult: 1,
+        fieldRole: A.role || null,
+        score: 0,
+        mark: 0,
+        foeLikelySwap: row.f < 0.3,
+      };
+
+      var dec = decideTurn(st, rules);
+      plan.push({
+        turn: globalTurn,
+        localTurn: turn,
+        phase: phaseOfTurn(globalTurn).key,
+        act: dec.act,
+        slot: dec.slot,
+        actCn: ACT_CN[dec.act] || dec.act,
+        strategyId: dec.strategyId,
+        why: dec.why,
+        matched: dec.matched,
+        // 有真实血量就出绝对值，没有就出百分比
+        dmg:   hasHp ? Math.round(row.dM * foeHpMax) : Math.round(row.dM * 100) + '%',
+        myHp:  hasHp ? Math.round(row.m * myHpMax)   : Math.round(row.m * 100) + '%',
+        foeHp: hasHp ? Math.round(row.f * foeHpMax)  : Math.round(row.f * 100) + '%',
+        myHpPct: row.m,
+        foeHpPct: row.f,
+      });
+
+      // 能量：攻击耗 4，聚能回 2（每回合基础 +2）
+      myEnergy = Math.min(10, myEnergy + 2 - (dec.act === 'attack' ? 4 : 0));
+      if (myEnergy < 0) myEnergy = 0;
+    });
+
+    return {
+      ok: true,
+      plan: plan,
+      A: { n: A.n, hp: myHpMax, spd: A.spd },
+      B: { n: B.n, hp: foeHpMax, spd: B.spd },
+      hasHp: hasHp,
+      win: d.win,
+      rounds: d.rounds,
+    };
+  }
+
+  window.StrategyCompiler = {
+    PHASES: PHASES,
+    ACT_SLOT: ACT_SLOT,
+    ACT_CN: ACT_CN,
+    DO_TO_ACT: DO_TO_ACT,
+    phaseOfTurn: phaseOfTurn,
+    matchWhen: matchWhen,
+    decideTurn: decideTurn,
+    buildPlan: buildPlan,
+  };
 })();
 
 </script>
